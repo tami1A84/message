@@ -12,6 +12,7 @@ import {
   loginWithExistingPasskey,
   passkeyHostAllowed,
   passkeysUsable,
+  signInWithBackup,
   startWithNewPasskey,
   useKeyInfo,
 } from '../lib/keys'
@@ -110,11 +111,54 @@ function existingSheet(onDone: Done) {
     }
   })
 
+  // バックアップのファイルで入る：連絡先などで取り込んだ鍵を、同じパスキーで使う。
+  // 「パスキーでサインイン」で別の鍵に入ってしまうときも、こちらで正しい鍵に入り直せる
+  const backupFile = h('input', { type: 'file', accept: 'application/json,.json', hidden: true }) as HTMLInputElement
+  backupFile.addEventListener('change', async () => {
+    const f = backupFile.files?.[0]
+    backupFile.value = ''
+    if (!f) return
+    error.textContent = ''
+    let infos: NostrKeyInfo[]
+    try {
+      const data = JSON.parse(await f.text())
+      infos = (Array.isArray(data) ? data : [data]).filter(isKeyInfo)
+    } catch {
+      infos = []
+    }
+    if (!infos.length) return void (error.textContent = 'バックアップのファイルではありません。')
+    const g = await guard()
+    if (g) return void (error.textContent = g)
+    if (infos.length > 1) return chooseBackup(s, infos, onDone)
+    await enterWithBackup(s, infos[0]!, onDone, error)
+  })
+
   s.body.append(
     error,
     login,
+    backupFile,
+    button({ class: 'secondary', onclick: () => backupFile.click() }, 'バックアップのファイルで入る'),
     h('div', { class: 'to-field field' }, nsec),
     importButton,
+  )
+}
+
+async function enterWithBackup(s: Sheet, info: NostrKeyInfo, onDone: Done, error: HTMLElement) {
+  try {
+    finish(s, onDone, await signInWithBackup(info))
+  } catch (e) {
+    if (!isUserCancel(e)) error.textContent = 'このバックアップのパスキーで、鍵を開けませんでした。'
+  }
+}
+
+function chooseBackup(s: Sheet, infos: NostrKeyInfo[], onDone: Done) {
+  const error = h('p', { class: 'sheet-error', role: 'alert' })
+  replaceChildren(
+    s.body,
+    error,
+    infos.map((info) =>
+      button({ class: 'item action mono', onclick: () => void enterWithBackup(s, info, onDone, error) }, shortNpub(info.pubkey)),
+    ),
   )
 }
 
@@ -170,19 +214,31 @@ function unknownPasskey(s: Sheet, credentialId: string, onDone: Done) {
     error,
     file,
     button({ class: 'primary', onclick: () => file.click() }, 'バックアップのファイルを選ぶ'),
-    button(
-      {
-        class: 'secondary',
-        onclick: async () => {
-          try {
-            finish(s, onDone, await deriveFromPasskey(credentialId))
-          } catch (e) {
-            if (!isUserCancel(e)) error.textContent = 'サインインできませんでした。もう一度お試しください。'
-          }
-        },
-      },
-      'このパスキーの鍵で始める',
-    ),
+    button({ class: 'secondary', onclick: () => confirmDerive(s, credentialId, onDone) }, 'このパスキーの鍵で始める'),
+  )
+}
+
+/**
+ * 「このパスキーの鍵で始める」の確認（連絡先の「このパスキーで開く」と同じ）。
+ * 秘密鍵を取り込んだパスキーで導出すると、取り込んだ鍵とは別のアカウントになるので、押す前に1文で伝える。
+ */
+function confirmDerive(s: Sheet, credentialId: string, onDone: Done) {
+  const error = h('p', { class: 'sheet-error', role: 'alert' })
+  const go = button({ class: 'primary' }, '始める')
+  go.addEventListener('click', async () => {
+    error.textContent = ''
+    try {
+      finish(s, onDone, await deriveFromPasskey(credentialId))
+    } catch (e) {
+      if (!isUserCancel(e)) error.textContent = 'サインインできませんでした。もう一度お試しください。'
+    }
+  })
+  replaceChildren(
+    s.body,
+    h('p', { class: 'sheet-message' }, '以前、別の鍵を取り込んで使っていた場合は、別のアカウントになります。'),
+    error,
+    go,
+    button({ class: 'secondary', onclick: () => unknownPasskey(s, credentialId, onDone) }, 'やめる'),
   )
 }
 

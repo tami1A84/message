@@ -2,6 +2,7 @@
 // 秘密鍵をアプリのコードへ取り出さない。暗号化・復号・署名は NosskeyManager に任せる。
 
 import { NosskeyManager, type NostrKeyInfo } from 'nosskey-sdk'
+import { verifyEvent, type Event } from 'nostr-tools/pure'
 import type { Signer } from './nip17'
 
 /**
@@ -93,6 +94,25 @@ export async function loginWithExistingPasskey(): Promise<LoginResult> {
   }
   if (r.status === 'ambiguous') return { status: 'ambiguous', candidates: r.candidates }
   return { status: 'unknown', credentialId: r.credentialId }
+}
+
+/**
+ * バックアップのファイルの鍵で入る（連絡先などで取り込んだ鍵を、同じパスキーで使うとき）。
+ * 入る前に、そのパスキーでこの鍵を開けることを確かめる（その場で署名するだけで、どこにも送らない）。
+ * 同じパスキーにつながった別の鍵（「このパスキーの鍵で始める」で作ったもの）は、この端末の一覧から外す。
+ * 外さないと、次の「パスキーでサインイン」でその別の鍵に自動で入ってしまうため。
+ */
+export async function signInWithBackup(info: NostrKeyInfo): Promise<string> {
+  const check = await keys.signEventWithKeyInfo(
+    { kind: 20000, content: '', tags: [], created_at: Math.floor(Date.now() / 1000) },
+    info,
+  )
+  if (check.pubkey !== info.pubkey || !verifyEvent(check as Event)) throw new Error('backup does not match passkey')
+  for (const other of keys.findKeyInfosByCredentialId(info.credentialId)) {
+    if (other.pubkey !== info.pubkey) keys.removeKeyInfo(other.pubkey, other.credentialId)
+  }
+  keys.setCurrentKeyInfo(info)
+  return info.pubkey
 }
 
 export function useKeyInfo(info: NostrKeyInfo): string {
