@@ -25,6 +25,8 @@ export interface Message {
   status: MessageStatus
   /** 送ったときの包み。再送は包み直さず、これをそのまま送る。 */
   wraps?: { peer: Event; self: Event }
+  /** 自分宛ての写しが、自分の受信用のリレーに届いたか。届いていなければ、あとで送り直す（self-copy.ts）。 */
+  selfSent?: boolean
   /** 差出人の公開鍵 → リアクション。1人につき1つ。 */
   reactions?: Record<string, Reaction>
 }

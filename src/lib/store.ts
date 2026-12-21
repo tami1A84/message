@@ -18,6 +18,7 @@ import {
 } from './nip17'
 import { signer } from './keys'
 import { cacheMyAvatar } from './avatar-cache'
+import { selfCopiesToResend } from './self-copy'
 import {
   AGGREGATORS,
   DEFAULT_INBOX,
@@ -123,6 +124,7 @@ async function refreshFromNetwork() {
   emit()
   void loadProfiles([me, ...state.conversations.keys()])
   subscribe()
+  void resendSelfCopies()
 }
 
 function reconnect() {
@@ -487,18 +489,48 @@ async function deliver(msg: Message, rumor?: Rumor) {
       msg.wraps = { peer: await wrapFor(signer, r, msg.peer), self: await wrapFor(signer, r, state.me) }
       await db.put('messages', msg)
     }
-    const own = state.myInbox ?? []
-    const [ok] = await Promise.all([
+    // 自分の受信用のリレーがまだ分からないとき（開いた直後など）は、取りにいってから送る。
+    // 写しが届かないと、ほかの端末やホーム画面のアプリに、送ったメッセージが出ない（issue #20）
+    const own = await ownInbox()
+    const [ok, selfOk] = await Promise.all([
       publish(peerRelays, msg.wraps.peer),
       own.length ? publish(own, msg.wraps.self) : Promise.resolve(false),
     ])
     msg.status = ok ? 'sent' : 'failed'
+    msg.selfSent = selfOk
   } catch {
     msg.status = 'failed'
   }
   await db.put('messages', msg)
   await recomputeConversation(msg.peer)
   emit(msg.peer)
+}
+
+/** 自分の受信用のリレー。まだ分からないときは取りにいく。 */
+async function ownInbox(): Promise<string[]> {
+  if (state.myInbox?.length) return state.myInbox
+  try {
+    const { relays } = await fetchInbox(state.me)
+    if (relays.length) {
+      state.myInbox = relays
+      await db.setMeta('myInbox', relays)
+    }
+    return relays
+  } catch {
+    return []
+  }
+}
+
+/** 届いていない自分宛ての写しを、自分の受信用のリレーへ送り直す。届いたものは、次からは送らない。 */
+async function resendSelfCopies() {
+  const own = state.myInbox ?? []
+  if (!own.length) return
+  for (const msg of selfCopiesToResend(await db.getAll('messages'), state.me)) {
+    // 届かなければ、リレーにつながらないとみて、次に開いたときにまた送る
+    if (!(await publish(own, msg.wraps!.self))) return
+    msg.selfSent = true
+    await db.put('messages', msg)
+  }
 }
 
 /** 「もう一度送信」。包みがあれば包み直さずにそのまま送る。自動では再送しない。 */
