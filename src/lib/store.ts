@@ -18,9 +18,8 @@ import {
 } from './nip17'
 import { signer } from './keys'
 import {
+  AGGREGATORS,
   DEFAULT_INBOX,
-  INDEXER,
-  INDEXER_FALLBACK,
   MAX_INBOX,
   cleanProfile,
   fetchContacts,
@@ -419,7 +418,7 @@ export async function saveInbox(relays: string[]): Promise<boolean> {
     tags: [...others, ...list.map((r) => ['relay', r])],
     created_at: Math.max(Math.floor(Date.now() / 1000), (latest?.created_at ?? 0) + 1),
   })) as Event
-  const ok = await publish([...new Set([INDEXER, INDEXER_FALLBACK, ...list])], signed)
+  const ok = await publish([...new Set([...AGGREGATORS, ...list])], signed)
   if (ok) {
     state.myInbox = list
     await db.setMeta('myInbox', list)

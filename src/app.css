@@ -824,16 +824,54 @@ input[switch] {
 
 dialog.sheet {
   box-sizing: border-box;
-  margin: auto 0 0;
+  /* 下端はキーボードのすぐ上。高さは見えている範囲（visualViewport）に収める */
+  position: fixed;
+  inset: auto 0 var(--kb, 0px) 0;
+  margin: 0 auto;
   width: 100%;
   max-width: 100%;
-  max-height: calc(100dvh - var(--safe-top) - var(--gap-xl));
+  max-height: calc(var(--vv-h, 100dvh) - var(--safe-top) - var(--gap-xl));
   border: 0;
-  padding: var(--gap-lg) calc(var(--inset-page) + var(--safe-right)) calc(var(--gap-lg) + var(--safe-bottom))
-    calc(var(--inset-page) + var(--safe-left));
+  padding: var(--gap-lg) calc(var(--inset-page) + var(--safe-right))
+    calc(var(--gap-lg) + var(--safe-bottom-open, var(--safe-bottom))) calc(var(--inset-page) + var(--safe-left));
   border-radius: var(--radius-surface) var(--radius-surface) 0 0;
-  transform: translateY(calc(var(--kb, 0px) * -1));
   overflow: auto;
+  overscroll-behavior: contain;
+}
+
+dialog.sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.sheet .sheet-head {
+  flex: none;
+}
+
+/* 新規メッセージ：宛先と入力欄は動かさず、候補の一覧だけをスクロールする */
+dialog.sheet.tall {
+  height: calc(var(--vv-h, 100dvh) - var(--safe-top) - var(--gap-xl));
+  overflow: hidden;
+}
+
+dialog.sheet.tall .sheet-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.sheet.tall .suggestions {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+html:has(dialog.sheet[open]) {
+  overflow: hidden;
 }
 
 dialog.sheet[open] {
@@ -853,7 +891,6 @@ dialog.sheet::backdrop {
 @media (min-width: 44em) {
   dialog.sheet {
     max-width: 44em;
-    margin: auto auto 0;
   }
 }
 

@@ -32,6 +32,9 @@ function trackViewport() {
     const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
     root.setProperty('--kb', `${kb}px`)
     root.setProperty('--vv-top', `${vv.offsetTop}px`)
+    root.setProperty('--vv-h', `${vv.height}px`)
+    // キーボードが出ている間は、下のセーフエリアの余白は要らない
+    root.setProperty('--safe-bottom-open', kb > 0 ? '0px' : 'var(--safe-bottom)')
   }
   vv.addEventListener('resize', update)
   vv.addEventListener('scroll', update)
