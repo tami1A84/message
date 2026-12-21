@@ -20,3 +20,4 @@ npx @design-intelligence/ghost pull <当てはまるID…>
 - 送るのは NIP-17 だけです（kind:4 は使いません）。「既読」「入力中」は作りません。
 - 説明文は置きません。エラーのときだけ1文出します。
 - ガイドに書かれていない、鍵・署名・暗号化・公開する書き込み・送り先のリレー・新しい画面に関わる判断は、実装する前に人間に確認してください。
+- atwig.xyz への引っ越し（オーナーの決定、2026-12-21、連絡先 issue #20）：4つのアプリを contact・message・post・relay の .atwig.xyz にまとめる。`message.atwig.xyz` で動くときだけ、パスキーの rpId を `atwig.xyz`（4つで共通）にし、「連絡先に追加」のリンクを contact.atwig.xyz に向ける（`src/lib/keys.ts` の `rpIdFor`・`onFamilyDomain`）。今のドメインでの動きは変えない。
