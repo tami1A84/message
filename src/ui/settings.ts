@@ -5,6 +5,7 @@ import { button, h, replaceChildren } from '../lib/dom'
 import { icon } from '../lib/icons'
 import { middleEllipsis, relayUrl } from '../lib/format'
 import { exportSecretHex, signOut } from '../lib/keys'
+import { forgetMyAvatar } from '../lib/avatar-cache'
 import { MAX_INBOX } from '../lib/relays'
 import { loadProfiles, onChange, saveInbox, state, wipe } from '../lib/store'
 import { avatar, confirmSheet, copyText, errorSheet, nameOf, openSheet } from './common'
@@ -134,6 +135,7 @@ export function settingsScreen() {
     const me = state.me
     signOut()
     await wipe(me)
+    await forgetMyAvatar()
     location.replace(`${location.pathname}#/`)
     location.reload()
   }
