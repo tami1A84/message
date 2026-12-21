@@ -17,7 +17,7 @@ import {
   type Rumor,
 } from './nip17'
 import { signer } from './keys'
-import { cacheMyAvatar } from './avatar-cache'
+import { cacheContactPictures, cacheMyAvatar } from './avatar-cache'
 import { selfCopiesToResend } from './self-copy'
 import {
   AGGREGATORS,
@@ -81,6 +81,7 @@ export async function start(me: string): Promise<void> {
   const contacts = await db.getMeta<string[] | null>('contacts', null)
   state.contacts = contacts ? new Set(contacts) : null
   state.myInbox = await db.getMeta<string[] | null>('myInbox', null)
+  void syncContactPictures()
   state.emojiList = await db.getMeta<EmojiItem[]>('emojiList', [])
   state.emojiUsage = await db.getMeta<Record<string, number>>('emojiUsage', {})
   // 前回、送信中のままアプリが閉じたメッセージは「送信できませんでした」にする（自動では再送しない）
@@ -123,6 +124,7 @@ async function refreshFromNetwork() {
   }
   emit()
   void loadProfiles([me, ...state.conversations.keys()])
+  void syncContactPictures()
   subscribe()
   void resendSelfCopies()
 }
@@ -385,6 +387,17 @@ export async function loadProfiles(pubkeys: string[], force = false) {
     if (pk === state.me) cacheMyAvatar(p.picture)
   }
   emit()
+  void syncContactPictures()
+}
+
+/** 連絡先の写真を端末に入れる（新着の写真や、連絡先の増減に合わせて）。 */
+function syncContactPictures(): Promise<void> {
+  const urls = new Set<string>()
+  for (const pk of state.contacts ?? []) {
+    const picture = state.profiles.get(pk)?.picture
+    if (picture) urls.add(picture)
+  }
+  return cacheContactPictures([...urls]).catch(() => {})
 }
 
 // ── 受信用のリレー ────────────────────────────
