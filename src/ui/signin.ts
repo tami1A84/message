@@ -170,19 +170,31 @@ function unknownPasskey(s: Sheet, credentialId: string, onDone: Done) {
     error,
     file,
     button({ class: 'primary', onclick: () => file.click() }, 'バックアップのファイルを選ぶ'),
-    button(
-      {
-        class: 'secondary',
-        onclick: async () => {
-          try {
-            finish(s, onDone, await deriveFromPasskey(credentialId))
-          } catch (e) {
-            if (!isUserCancel(e)) error.textContent = 'サインインできませんでした。もう一度お試しください。'
-          }
-        },
-      },
-      'このパスキーの鍵で始める',
-    ),
+    button({ class: 'secondary', onclick: () => confirmDerive(s, credentialId, onDone) }, 'このパスキーの鍵で始める'),
+  )
+}
+
+/**
+ * 「このパスキーの鍵で始める」の確認（連絡先の「このパスキーで開く」と同じ）。
+ * 秘密鍵を取り込んだパスキーで導出すると、取り込んだ鍵とは別のアカウントになるので、押す前に1文で伝える。
+ */
+function confirmDerive(s: Sheet, credentialId: string, onDone: Done) {
+  const error = h('p', { class: 'sheet-error', role: 'alert' })
+  const go = button({ class: 'primary' }, '始める')
+  go.addEventListener('click', async () => {
+    error.textContent = ''
+    try {
+      finish(s, onDone, await deriveFromPasskey(credentialId))
+    } catch (e) {
+      if (!isUserCancel(e)) error.textContent = 'サインインできませんでした。もう一度お試しください。'
+    }
+  })
+  replaceChildren(
+    s.body,
+    h('p', { class: 'sheet-message' }, '以前、別の鍵を取り込んで使っていた場合は、別のアカウントになります。'),
+    error,
+    go,
+    button({ class: 'secondary', onclick: () => unknownPasskey(s, credentialId, onDone) }, 'やめる'),
   )
 }
 
