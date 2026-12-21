@@ -81,6 +81,13 @@ export async function start(me: string): Promise<void> {
   state.myInbox = await db.getMeta<string[] | null>('myInbox', null)
   state.emojiList = await db.getMeta<EmojiItem[]>('emojiList', [])
   state.emojiUsage = await db.getMeta<Record<string, number>>('emojiUsage', {})
+  // 前回、送信中のままアプリが閉じたメッセージは「送信できませんでした」にする（自動では再送しない）
+  for (const m of await db.getAll('messages')) {
+    if (m.status !== 'pending') continue
+    m.status = 'failed'
+    await db.put('messages', m)
+    await recomputeConversation(m.peer)
+  }
   emit()
   void refreshFromNetwork()
   document.addEventListener('visibilitychange', () => {
