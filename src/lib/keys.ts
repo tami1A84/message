@@ -1,0 +1,128 @@
+// 鍵はパスキーが守る（flow.signin）。方式は「連絡先」「ポスト」と同じ Nosskey。
+// 秘密鍵をアプリのコードへ取り出さない。暗号化・復号・署名は NosskeyManager に任せる。
+
+import { NosskeyManager, type NostrKeyInfo } from 'nosskey-sdk'
+import type { Signer } from './nip17'
+
+/**
+ * パスキーを作ってよい場所。本番のドメインは実機テストのあとでオーナーが決める。
+ * ドメインが変わるとパスキーは引き継げない（移るときは書き出し → 取り込み）。
+ */
+export const PASSKEY_HOSTS = ['message-eosin-nine.vercel.app', 'localhost']
+
+export function passkeyHostAllowed(host = location.hostname): boolean {
+  return PASSKEY_HOSTS.includes(host)
+}
+
+export const keys = new NosskeyManager({
+  cacheOptions: { enabled: true, timeoutMs: 60 * 1000 },
+  storageOptions: { enabled: true },
+  prfOptions: { rpId: location.hostname, userVerification: 'required' },
+})
+
+/** 起動時の確認は getClientCapabilities()。isPrfSupported() は使わない。 */
+export async function passkeysUsable(): Promise<boolean> {
+  const PKC = (globalThis as { PublicKeyCredential?: { getClientCapabilities?: () => Promise<Record<string, boolean>> } })
+    .PublicKeyCredential
+  if (!PKC?.getClientCapabilities) return false
+  try {
+    const caps = await PKC.getClientCapabilities()
+    return caps['extension:prf'] === true && caps['userVerifyingPlatformAuthenticator'] !== false
+  } catch {
+    return false
+  }
+}
+
+export function currentPubkey(): string | null {
+  return keys.getCurrentKeyInfo()?.pubkey ?? null
+}
+
+export const signer: Signer = {
+  getPublicKey: () => keys.getPublicKey(),
+  nip44Encrypt: (peer, text) => keys.nip44Encrypt(peer, text),
+  nip44Decrypt: (peer, text) => keys.nip44Decrypt(peer, text),
+  signEvent: async (e) => keys.signEvent(e),
+}
+
+/** 「パスキーで始める」：新しいパスキーと、その PRF から直接作る Nostr の鍵。 */
+export async function startWithNewPasskey(): Promise<string> {
+  const credentialId = await keys.createPasskey({
+    rp: { name: 'メッセージ', id: location.hostname },
+    user: { name: 'メッセージ', displayName: 'メッセージ' },
+  })
+  const info = await keys.createNostrKey(credentialId)
+  keys.setCurrentKeyInfo(info)
+  return info.pubkey
+}
+
+export type LoginResult =
+  | { status: 'restored'; pubkey: string }
+  | { status: 'ambiguous'; candidates: NostrKeyInfo[] }
+  | { status: 'unknown'; credentialId: string }
+
+/** すでにあるパスキーでサインインする。保存済みの鍵の情報が無ければ unknown を返す。 */
+export async function loginWithExistingPasskey(): Promise<LoginResult> {
+  const r = await keys.loginWithPasskey()
+  if (r.status === 'restored') {
+    keys.setCurrentKeyInfo(r.keyInfo)
+    return { status: 'restored', pubkey: r.keyInfo.pubkey }
+  }
+  if (r.status === 'ambiguous') return { status: 'ambiguous', candidates: r.candidates }
+  return { status: 'unknown', credentialId: r.credentialId }
+}
+
+export function useKeyInfo(info: NostrKeyInfo): string {
+  keys.setCurrentKeyInfo(info)
+  return info.pubkey
+}
+
+/** unknown のとき、ユーザーが選んだ場合だけ、このパスキーから直接モードの鍵を作る。 */
+export async function deriveFromPasskey(credentialId: string): Promise<string> {
+  const bytes = new Uint8Array(credentialId.match(/../g)!.map((b) => parseInt(b, 16)))
+  const info = await keys.createNostrKey(bytes)
+  keys.setCurrentKeyInfo(info)
+  return info.pubkey
+}
+
+/**
+ * 既存の秘密鍵の取り込み（wrap モード）。まだ current にはしない。
+ * バックアップのファイルを保存してから finishImport() で完了にする。
+ */
+export async function importSecretKey(seckey: Uint8Array): Promise<NostrKeyInfo> {
+  try {
+    const credentialId = await keys.createPasskey({
+      rp: { name: 'メッセージ', id: location.hostname },
+      user: { name: 'メッセージ', displayName: 'メッセージ' },
+    })
+    return await keys.importNostrKey(seckey, credentialId)
+  } finally {
+    seckey.fill(0)
+  }
+}
+
+export function finishImport(info: NostrKeyInfo): string {
+  keys.setCurrentKeyInfo(info)
+  return info.pubkey
+}
+
+export function isKeyInfo(v: unknown): v is NostrKeyInfo {
+  if (!v || typeof v !== 'object') return false
+  const o = v as Record<string, unknown>
+  return typeof o.credentialId === 'string' && typeof o.pubkey === 'string' && typeof o.salt === 'string'
+}
+
+export function backupCurrent(): NostrKeyInfo | null {
+  return keys.backupKeyInfo()
+}
+
+/** 秘密鍵の書き出し（「鍵とリレー」の確認のシートのあと）。表示するためだけに使う。 */
+export async function exportSecretHex(): Promise<string> {
+  const info = keys.getCurrentKeyInfo()
+  if (!info) throw new Error('no key')
+  return keys.exportNostrKey(info)
+}
+
+/** ログアウト：clearCurrentKeyInfo()。clearStoredKeyInfo() は使わない。 */
+export function signOut() {
+  keys.clearCurrentKeyInfo()
+}
