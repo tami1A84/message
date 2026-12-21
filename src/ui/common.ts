@@ -4,7 +4,7 @@
 import { button, h, replaceChildren } from '../lib/dom'
 import { icon } from '../lib/icons'
 import { displayName, initial } from '../lib/format'
-import { mayLoadPicture, profileOf } from '../lib/store'
+import { mayLoadPicture, profileOf, state } from '../lib/store'
 
 export interface Sheet {
   dialog: HTMLDialogElement
@@ -130,7 +130,8 @@ export function fillAvatar(el: HTMLElement, pubkey: string) {
     const img = h('img', {
       src: p.picture,
       alt: '',
-      loading: 'lazy',
+      // 自分のアイコンは端末にキャッシュしてあるので、すぐ読む
+      loading: pubkey === state.me ? 'eager' : 'lazy',
       decoding: 'async',
       referrerpolicy: 'no-referrer',
     })

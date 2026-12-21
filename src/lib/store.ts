@@ -17,6 +17,7 @@ import {
   type Rumor,
 } from './nip17'
 import { signer } from './keys'
+import { cacheMyAvatar } from './avatar-cache'
 import {
   AGGREGATORS,
   DEFAULT_INBOX,
@@ -74,6 +75,7 @@ export async function start(me: string): Promise<void> {
   const [convs, profiles] = await Promise.all([db.getAll('conversations'), db.getAll('profiles')])
   for (const c of convs) state.conversations.set(c.peer, c)
   for (const p of profiles) state.profiles.set(p.pubkey, p)
+  cacheMyAvatar(state.profiles.get(me)?.picture)
   state.blocked = new Set(await db.getMeta<string[]>('blocked', []))
   const contacts = await db.getMeta<string[] | null>('contacts', null)
   state.contacts = contacts ? new Set(contacts) : null
@@ -378,6 +380,7 @@ export async function loadProfiles(pubkeys: string[], force = false) {
     }
     state.profiles.set(pk, p)
     await db.put('profiles', p)
+    if (pk === state.me) cacheMyAvatar(p.picture)
   }
   emit()
 }
