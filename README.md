@@ -3,6 +3,11 @@
 iPhone の Safari（ホーム画面の Web アプリ）向けの、Nostr の暗号化 DM（NIP-17）のクライアントです。
 画面・コピー・挙動は `.ghost/` のブランドガイドに従います（AGENTS.md を参照）。
 
+## 場所
+
+- 本番：https://www.nmessage.xyz （パスキーの rpId は `nmessage.xyz`）
+- パスキーを作れるのは `nmessage.xyz` とそのサブドメイン、`localhost`。PR のプレビューでは作れません。
+
 ## 動かす
 
 ```sh
