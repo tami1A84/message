@@ -4,6 +4,8 @@ const CACHE = 'message-shell-v2'
 /** 自分のアイコン（プロフィールの写真）だけを入れておくキャッシュ。ログアウトで消す。 */
 const AVATAR_CACHE = 'message-my-avatar-v1'
 const AVATAR_KEY = '/__my-avatar-url'
+/** 連絡先（フォローしている人）の写真。ページが入れ、ここでは先に出すだけ。ログアウトで消す。 */
+const CONTACT_CACHE = 'message-contact-avatars-v1'
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png']
 
 self.addEventListener('install', (e) => {
@@ -14,14 +16,16 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== AVATAR_CACHE).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE && k !== AVATAR_CACHE && k !== CONTACT_CACHE).map((k) => caches.delete(k))),
+      )
       .then(() => self.clients.claim()),
   )
 })
 
 // ── 自分のアイコン ──
 // ページから {type: 'my-avatar', url} を受け取り、その URL の画像だけをキャッシュから先に出す。
-// 他の人の写真はキャッシュしない。url が null ならキャッシュを消す（ログアウト）。
+// url が null ならキャッシュを消す（ログアウト）。
 let myAvatarUrl = null
 const ready = caches
   .open(AVATAR_CACHE)
@@ -50,6 +54,13 @@ async function setMyAvatar(url) {
   const c = await caches.open(AVATAR_CACHE)
   await c.put(AVATAR_KEY, new Response(url))
   await refreshAvatar(c, url)
+}
+
+// ── 連絡先のアイコン ──
+// ページが CONTACT_CACHE に入れた写真は、ネットワークより先に出す。入っていなければ普通に取りに行く。
+async function contactOrFetch(req) {
+  const hit = await (await caches.open(CONTACT_CACHE)).match(req.url)
+  return hit || fetch(req)
 }
 
 function fetchAvatar(url) {
@@ -88,7 +99,11 @@ self.addEventListener('fetch', (e) => {
   }
   // 起きた直前で、保存した URL をまだ読み終えていないとき
   if (myAvatarUrl === null && req.destination === 'image' && url.origin !== self.location.origin) {
-    e.respondWith(ready.then(() => (req.url === myAvatarUrl ? avatarResponse(e, req.url) : fetch(req))))
+    e.respondWith(ready.then(() => (req.url === myAvatarUrl ? avatarResponse(e, req.url) : contactOrFetch(req))))
+    return
+  }
+  if (req.destination === 'image' && url.origin !== self.location.origin) {
+    e.respondWith(contactOrFetch(req))
     return
   }
   if (url.origin !== self.location.origin) return

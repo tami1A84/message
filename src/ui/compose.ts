@@ -30,8 +30,9 @@ export function openCompose() {
   const s = openSheet({ title: '新規メッセージ', closeLabel: 'x', tall: true })
   let to: string | null = null
   let error = ''
-  const contacts = [...(state.contacts ?? [])]
-  void loadProfiles(contacts.slice(0, 500))
+  // 連絡先は端末に保存してあるものを使う（開いている間に増えたら、一覧も描き直す）
+  const contacts = () => [...(state.contacts ?? [])]
+  void loadProfiles(contacts().slice(0, 500))
 
   const input = h('input', {
     type: 'text',
@@ -130,7 +131,7 @@ export function openCompose() {
   function drawSuggestions() {
     if (to) return replaceChildren(suggestions)
     const q = input.value.trim().toLowerCase()
-    const list = contacts
+    const list = contacts()
       .filter((pk) => {
         if (!q) return true
         const p = profileOf(pk)
@@ -145,7 +146,7 @@ export function openCompose() {
     const ul = h('ul', { class: 'suggestions' })
     replaceChildren(
       ul,
-      contacts.map((pk) => {
+      contacts().map((pk) => {
         const li = suggestionRow(pk)
         li.querySelector('button')!.addEventListener('click', () => cs.close())
         return li
