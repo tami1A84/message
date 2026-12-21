@@ -4,6 +4,7 @@ import { decode, npubEncode } from 'nostr-tools/nip19'
 import { button, h, replaceChildren } from '../lib/dom'
 import { icon } from '../lib/icons'
 import { middleEllipsis } from '../lib/format'
+import { onFamilyDomain } from '../lib/keys'
 import { loadProfiles, onChange, profileOf, setBlocked, setMuted, state } from '../lib/store'
 import { avatar, confirmSheet, copyText, nameOf } from './common'
 import { back, go, type Route } from './router'
@@ -44,7 +45,7 @@ export function detailsScreen(_root: HTMLElement, route: Route) {
             {
               class: 'round',
               'aria-label': '連絡先に追加',
-              href: `https://www.ncontacts.xyz/#/add/${npub}`,
+              href: `${onFamilyDomain() ? 'https://contact.atwig.xyz' : 'https://www.ncontacts.xyz'}/#/add/${npub}`,
               target: '_blank',
               rel: 'noopener noreferrer',
             },

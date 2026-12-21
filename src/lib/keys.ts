@@ -13,7 +13,20 @@ export const PRODUCTION_RP_ID = 'nmessage.xyz'
 /** 実機テストで使った場所。テストで作った鍵を書き出して移るあいだだけ残す。 */
 export const LEGACY_TEST_HOST = 'message-eosin-nine.vercel.app'
 
+/**
+ * atwig.xyz への引っ越し（オーナーの決定、2026-12-21。連絡先 issue #20）。
+ * 4つのアプリ（連絡先・メッセージ・ポスト・リレー）を atwig.xyz のサブドメインにまとめ、パスキーを atwig.xyz の1つにする。
+ * message.atwig.xyz で動くときだけ rpId を atwig.xyz にする。今のドメインでの動きは変えない。
+ */
+export const FAMILY_RP_ID = 'atwig.xyz'
+export const FAMILY_HOST = 'message.atwig.xyz'
+
+export function onFamilyDomain(host = location.hostname): boolean {
+  return host === FAMILY_HOST
+}
+
 export function rpIdFor(host: string): string | null {
+  if (host === FAMILY_HOST) return FAMILY_RP_ID
   if (host === PRODUCTION_RP_ID || host.endsWith(`.${PRODUCTION_RP_ID}`)) return PRODUCTION_RP_ID
   if (host === LEGACY_TEST_HOST || host === 'localhost') return host
   return null
