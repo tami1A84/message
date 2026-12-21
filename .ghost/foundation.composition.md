@@ -1,5 +1,7 @@
 ---
 for: 画面全体の組み立てと階層。何を主役にし、操作をどこに置くか。
+materials:
+  - .ghost/materials/example.screens.html
 ---
 
 ## Usage
