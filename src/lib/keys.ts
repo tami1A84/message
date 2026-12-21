@@ -5,19 +5,30 @@ import { NosskeyManager, type NostrKeyInfo } from 'nosskey-sdk'
 import type { Signer } from './nip17'
 
 /**
- * パスキーを作ってよい場所。本番のドメインは実機テストのあとでオーナーが決める。
- * ドメインが変わるとパスキーは引き継げない（移るときは書き出し → 取り込み）。
+ * パスキーの場所（rpId）。本番は www.nmessage.xyz（オーナーの決定、2026-12-21）。
+ * rpId は登録可能なドメインの nmessage.xyz にする。www あり・なしのどちらでも同じパスキーが使える。
+ * ドメインが変わるとパスキーは引き継げない（移るときは秘密鍵の書き出し → 取り込み）。
  */
-export const PASSKEY_HOSTS = ['message-eosin-nine.vercel.app', 'localhost']
+export const PRODUCTION_RP_ID = 'nmessage.xyz'
+/** 実機テストで使った場所。テストで作った鍵を書き出して移るあいだだけ残す。 */
+export const LEGACY_TEST_HOST = 'message-eosin-nine.vercel.app'
+
+export function rpIdFor(host: string): string | null {
+  if (host === PRODUCTION_RP_ID || host.endsWith(`.${PRODUCTION_RP_ID}`)) return PRODUCTION_RP_ID
+  if (host === LEGACY_TEST_HOST || host === 'localhost') return host
+  return null
+}
 
 export function passkeyHostAllowed(host = location.hostname): boolean {
-  return PASSKEY_HOSTS.includes(host)
+  return rpIdFor(host) !== null
 }
+
+const RP_ID = rpIdFor(location.hostname) ?? location.hostname
 
 export const keys = new NosskeyManager({
   cacheOptions: { enabled: true, timeoutMs: 60 * 1000 },
   storageOptions: { enabled: true },
-  prfOptions: { rpId: location.hostname, userVerification: 'required' },
+  prfOptions: { rpId: RP_ID, userVerification: 'required' },
 })
 
 /** 起動時の確認は getClientCapabilities()。isPrfSupported() は使わない。 */
@@ -47,7 +58,7 @@ export const signer: Signer = {
 /** 「パスキーで始める」：新しいパスキーと、その PRF から直接作る Nostr の鍵。 */
 export async function startWithNewPasskey(): Promise<string> {
   const credentialId = await keys.createPasskey({
-    rp: { name: 'メッセージ', id: location.hostname },
+    rp: { name: 'メッセージ', id: RP_ID },
     user: { name: 'メッセージ', displayName: 'メッセージ' },
   })
   const info = await keys.createNostrKey(credentialId)
@@ -91,7 +102,7 @@ export async function deriveFromPasskey(credentialId: string): Promise<string> {
 export async function importSecretKey(seckey: Uint8Array): Promise<NostrKeyInfo> {
   try {
     const credentialId = await keys.createPasskey({
-      rp: { name: 'メッセージ', id: location.hostname },
+      rp: { name: 'メッセージ', id: RP_ID },
       user: { name: 'メッセージ', displayName: 'メッセージ' },
     })
     return await keys.importNostrKey(seckey, credentialId)

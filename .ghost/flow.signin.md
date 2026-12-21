@@ -15,8 +15,9 @@ Face IDを求めるのは、新しく届いたメッセージを開くときと�
 
 - 初回の画面：アプリアイコン、「メッセージ」、主ボタン「パスキーで始める」、テキストボタン「既存のキーではじめる」。この2つ以外は置かない。
 - 起動時の確認は `getClientCapabilities()`（`isPrfSupported()` は使わない）。
-- `userVerification: 'required'`。パスキーを作るのは `message-eosin-nine.vercel.app`（実機テストの間の場所）と `localhost` だけ。
-  本番のドメインは実機テストのあとでオーナーが決める。ドメインが変わるとパスキーは引き継げないので、移るときは秘密鍵の書き出し → 新しいドメインで取り込み（「ポスト」と同じ）。
+- `userVerification: 'required'`。本番のドメインは `www.nmessage.xyz`（オーナーの決定、2026-12-21）。パスキーの rpId は `nmessage.xyz`（www あり・なしの両方で使える）。
+  パスキーを作るのは `nmessage.xyz` とそのサブドメイン、`localhost` だけ。`message-eosin-nine.vercel.app`（実機テストの間の場所）は、テストで作った鍵を書き出して移るあいだだけ残す。
+  ドメインが変わるとパスキーは引き継げないので、移るときは秘密鍵の書き出し → 新しいドメインで取り込み（「ポスト」と同じ）。
 - 暗号化・復号は SDK の `NosskeyManager` の `nip44Encrypt`／`nip44Decrypt`、署名は `signEvent`。秘密鍵をアプリのコードへ取り出さない。
 - SDKのキャッシュは有効、期限は60秒。起動して新着があれば、Face IDを1回だけ求め、その間に新着をまとめて復号する。
 - ログアウトは `clearCurrentKeyInfo()`。`clearStoredKeyInfo()` は使わない。
