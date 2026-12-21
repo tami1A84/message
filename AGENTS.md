@@ -1,0 +1,22 @@
+# AGENTS.md
+
+「メッセージ」は、iPhoneのSafari（ホーム画面Webアプリ）向けの、Nostrの暗号化DM（NIP-17）のクライアントです。
+画面の組み立ては、iOS 26 の「メッセージ」を手本にしています（一覧 → 会話 → 相手の情報、新規メッセージのシート）。
+
+## デザインとブランド
+
+UI、コピー、鍵・暗号化・送り先のリレーを作る前に、必ず ghost のガイドを読んでください。
+
+```sh
+npx @design-intelligence/ghost gather "<これからやること>"
+npx @design-intelligence/ghost pull <当てはまるID…>
+```
+
+- トークンの出どころは `.ghost/materials/tokens.css` だけです。色・角丸・余白・時間を直接書かないでください。
+- 見本は `.ghost/materials/example.screens.html`（ブラウザで開けます）。
+- アプリアイコンの元の絵は `.ghost/materials/app-icon-source.jpg` です。描き直さないでください。
+- 変更したら `npx @design-intelligence/ghost validate` と
+  `npx @design-intelligence/ghost review --base "$(git merge-base origin/main HEAD)"` を実行してください。
+- 送るのは NIP-17 だけです（kind:4 は使いません）。「既読」「入力中」は作りません。
+- 説明文は置きません。エラーのときだけ1文出します。
+- ガイドに書かれていない、鍵・署名・暗号化・公開する書き込み・送り先のリレー・新しい画面に関わる判断は、実装する前に人間に確認してください。

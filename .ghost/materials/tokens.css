@@ -1,0 +1,156 @@
+/* 「メッセージ」デザイントークン。スタイルはこのカスタムプロパティだけで書く。
+   色・角丸・余白・時間を直接書かない。値を変えるときはこのファイルだけを編集する。
+   ライト／ダークは prefers-color-scheme で自動的に切り替わる。
+   色の考え方は foundation.color。白・黒・灰色が基本で、アイコンの紺と橙を役割にだけ使う。 */
+
+:root {
+  color-scheme: light dark;
+
+  /* ── 色：地と面 ───────────────────────── */
+  --bg-plain: #FFFFFF;          /* 会話の一覧、会話、新規メッセージの地 */
+  --bg-grouped: #F2F2F5;        /* 相手の情報の地 */
+  --surface: #FFFFFF;           /* グループの面 */
+  --surface-pressed: #E9E9EE;   /* 押している行 */
+  --scrim: rgba(0, 0, 0, 0.18); /* シートの後ろを暗くする膜 */
+
+  /* ── 色：文字 ─────────────────────────── */
+  --label: #111114;
+  --label-secondary: #6B6B73;   /* 時刻、プレビュー、日付の区切り。白の上で5.3:1 */
+  --label-tertiary: #A3A3AB;    /* プレースホルダー。情報は載せない */
+  --label-on-tint: #FFFFFF;
+
+  /* ── 色：線 ───────────────────────────── */
+  --separator: rgba(60, 60, 67, 0.18);
+
+  /* ── 色：操作。白と黒 ─────────────────────── */
+  --tint: #111114;              /* 押せるもの、選択中、ナビゲーションのアイコン */
+  --tint-pressed: #3A3A40;
+  --tint-disabled: #C7C7CC;
+  --focus-ring: #6B6B73;
+  --destructive: #111114;       /* ブロック、削除。色ではなく文言と確認で伝える */
+
+  /* ── 色：吹き出し ─────────────────────────── */
+  --bubble-mine: #2F4C7A;       /* 自分の吹き出しと送信ボタン。アイコンの紺。白い文字で8.6:1 */
+  --bubble-mine-fg: #FFFFFF;
+  --bubble-theirs: #E9E9EB;     /* 相手の吹き出し。--label で15.5:1 */
+  --bubble-theirs-fg: #111114;
+  --bubble-failed: #6B6B73;     /* 送れなかった印（!）の円 */
+
+  /* ── 色：アイコンの橙。未読の点だけ ─────────────── */
+  --seal: #D25B1C;              /* 白の上で4.0:1。図形専用、文字に使わない */
+
+  /* ── アバターの代わり（写真がないとき）。灰色だけ ── */
+  --avatar-fallback-bg: #8E8E93;
+  --avatar-fallback-fg: #FFFFFF;
+
+  /* ── ガラス素材：浮いて操作するもの専用（foundation.glass） ── */
+  --glass-fill: rgba(255, 255, 255, 0.62);
+  --glass-filter: blur(20px) saturate(180%);
+  --glass-edge: inset 0 0 0 0.5px rgba(255, 255, 255, 0.75),
+                inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 6px 20px rgba(0, 0, 0, 0.10), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  --glass-fallback: #F7F7FA;
+
+  /* ── 文字。基準サイズはDynamic Type（-apple-system-body）に従う ── */
+  --font-ui: system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  --font-mono: ui-monospace, Menlo, monospace;
+  --text-title: 600 1.0625rem/1.3 var(--font-ui);      /* 上部の中央のタイトル（メッセージ、相手の名前） */
+  --text-name: 700 1.625rem/1.2 var(--font-ui);        /* 相手の情報の名前 */
+  --text-headline: 600 1rem/1.3 var(--font-ui);        /* 一覧の行の名前、ボタン */
+  --text-body: 400 1rem/1.4 var(--font-ui);            /* 吹き出しの本文、入力欄 */
+  --text-label: 400 0.8125rem/1.35 var(--font-ui);     /* 時刻、日付の区切り、「送信済み」 */
+  --text-preview: 400 0.9375rem/1.35 var(--font-ui);   /* 一覧の行のプレビュー（2行まで） */
+  --text-emoji: 400 2.75rem/1.1 var(--font-ui);        /* 絵文字だけの短いメッセージ（吹き出しなし） */
+  --text-mono: 400 0.875rem/1.4 var(--font-mono);      /* npub、リレーURL */
+
+  /* ── 余白は5段 ───────────────────────────── */
+  --gap-xs: 4px;
+  --gap-sm: 8px;
+  --gap-md: 12px;
+  --gap-lg: 16px;
+  --gap-xl: 24px;
+  --inset-page: 16px;
+  --gap-bubble: 2px;            /* 同じ人の続く吹き出しの間。余白の例外はここだけ */
+
+  /* ── 角丸 ─────────────────────────────── */
+  --radius-control: 9999px;     /* 押せるもの：円、カプセル、入力欄 */
+  --radius-surface: 26px;       /* 入れ物：グループの面、シート、メニュー */
+  --radius-bubble: 20px;        /* 吹き出し */
+
+  /* ── サイズ ───────────────────────────── */
+  --hit-min: 44px;
+  --nav-button: 44px;
+  --dock-button: 52px;          /* 下部の円（新規メッセージ、＋） */
+  --input-min: 40px;            /* 入力欄の最小の高さ（1行） */
+  --send-button: 32px;          /* 入力欄の中の送信ボタン（↑） */
+  --avatar-row: 52px;           /* 一覧の行 */
+  --avatar-header: 56px;        /* 会話の上部 */
+  --avatar-detail: 96px;        /* 相手の情報 */
+  --bubble-max: 75%;            /* 吹き出しの最大幅 */
+  --unread-dot: 10px;
+  --icon: 22px;                 /* 線のアイコン。線は1.75px */
+
+  /* ── モーション ───────────────────────────── */
+  --dur-fast: 120ms;
+  --dur-normal: 240ms;
+  --dur-slow: 420ms;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* ── セーフエリア ─────────────────────────── */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-plain: #000000;
+    --bg-grouped: #000000;
+    --surface: #1C1C1F;
+    --surface-pressed: #2C2C30;
+    --scrim: rgba(0, 0, 0, 0.45);
+    --label: #F5F5F7;
+    --label-secondary: #9A9AA2;
+    --label-tertiary: #5E5E66;
+    --label-on-tint: #111114;
+    --separator: rgba(84, 84, 88, 0.6);
+    --tint: #F5F5F7;
+    --tint-pressed: #C7C7CC;
+    --tint-disabled: #3A3A40;
+    --focus-ring: #9A9AA2;
+    --destructive: #F5F5F7;
+    --bubble-mine: #3D5A88;       /* 白い文字で7.0:1 */
+    --bubble-theirs: #26262A;
+    --bubble-theirs-fg: #F5F5F7;  /* 13.8:1 */
+    --bubble-failed: #9A9AA2;
+    --seal: #F08A45;
+    --avatar-fallback-bg: #5E5E66;
+    --glass-fill: rgba(40, 40, 44, 0.55);
+    --glass-edge: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14),
+                  inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    --glass-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    --glass-fallback: #2A2A2E;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --separator: rgba(60, 60, 67, 0.45);
+    --glass-fill: var(--glass-fallback);
+    --glass-filter: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-fill: var(--glass-fallback);
+    --glass-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-slow: var(--dur-normal);
+  }
+}
