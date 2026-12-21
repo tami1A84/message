@@ -6,20 +6,28 @@ import type { Event, Filter } from 'nostr-tools'
 import { isValid as nip05IsValid, queryProfile } from 'nostr-tools/nip05'
 import { httpsOnly, relayUrl } from './format'
 
-/** 相手のプロフィールや受信用のリレーを探すところ（「連絡先」と同じ）。 */
+/**
+ * プロフィールや受信用のリレーを探すところ（アグリゲーターリレー）。
+ * 1か所だけだと古いイベントが返ることがあるので、まとめて問い合わせ、作者ごとにいちばん新しいものを使う。
+ */
 export const INDEXER = 'wss://directory.yabu.me'
 export const INDEXER_FALLBACK = 'wss://yabu.me'
+export const AGGREGATORS = [
+  INDEXER,
+  INDEXER_FALLBACK,
+  'wss://purplepag.es',
+  'wss://user.kindpag.es',
+  'wss://indexer.coracle.social',
+]
 /** 自分の受信用のリレーがないときに入れる初期値（オーナーの決定、2026-12-21）。 */
 export const DEFAULT_INBOX = 'wss://yabu.me'
 export const MAX_INBOX = 3
 
 export const pool = new SimplePool({ enablePing: true, enableReconnect: true })
 
-/** インデクサーから読み、取れなければ予備から読む。 */
+/** アグリゲーターリレーへまとめて問い合わせる（同じイベントは1つにまとまる）。 */
 async function queryIndexer(filter: Filter, maxWait = 4000): Promise<Event[]> {
-  const first = await pool.querySync([INDEXER], filter, { maxWait })
-  if (first.length) return first
-  return pool.querySync([INDEXER_FALLBACK], filter, { maxWait })
+  return pool.querySync(AGGREGATORS, filter, { maxWait })
 }
 
 function newestByAuthor(events: Event[]): Map<string, Event> {

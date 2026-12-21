@@ -13,9 +13,11 @@ export interface Sheet {
   closed: Promise<void>
 }
 
-export function openSheet(opts: { title?: string; label?: string; closeLabel?: 'x' | 'やめる' | null } = {}): Sheet {
+export function openSheet(
+  opts: { title?: string; label?: string; closeLabel?: 'x' | 'やめる' | null; tall?: boolean } = {},
+): Sheet {
   const body = h('div', { class: 'sheet-body' })
-  const dialog = h('dialog', { class: 'sheet glass', 'aria-label': opts.label ?? opts.title ?? null })
+  const dialog = h('dialog', { class: `sheet glass${opts.tall ? ' tall' : ''}`, 'aria-label': opts.label ?? opts.title ?? null })
   let resolveClosed!: () => void
   const closed = new Promise<void>((r) => (resolveClosed = r))
   const close = () => dialog.close()

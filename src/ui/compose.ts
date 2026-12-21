@@ -27,7 +27,7 @@ function parseRecipient(raw: string): string | null {
 const looksLikeAddress = (s: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s.trim())
 
 export function openCompose() {
-  const s = openSheet({ title: '新規メッセージ', closeLabel: 'x' })
+  const s = openSheet({ title: '新規メッセージ', closeLabel: 'x', tall: true })
   let to: string | null = null
   let error = ''
   const contacts = [...(state.contacts ?? [])]
@@ -141,8 +141,8 @@ export function openCompose() {
   }
 
   function openContactList() {
-    const cs = openSheet({ title: '連絡先', closeLabel: 'x' })
-    const ul = h('ul', { class: 'suggestions', style: 'max-height:none' })
+    const cs = openSheet({ title: '連絡先', closeLabel: 'x', tall: true })
+    const ul = h('ul', { class: 'suggestions' })
     replaceChildren(
       ul,
       contacts.map((pk) => {
