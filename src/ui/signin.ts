@@ -1,4 +1,5 @@
 // 初回の画面（flow.signin）。置くのは「パスキーで始める」と「既存のキーではじめる」の2つだけ。
+// 見た目・ボタンの順・言葉は、@twig の4つのアプリ（連絡先・メッセージ・ポスト・リレー）で共通（flow.signin の「4つのアプリで共通」）。
 
 import { decode } from 'nostr-tools/nip19'
 import type { NostrKeyInfo } from 'nosskey-sdk'
@@ -21,30 +22,52 @@ import { openSheet, type Sheet } from './common'
 
 type Done = (pubkey: string) => void
 
+/** 4つのアプリで同じ言葉。エラーは1文で、句点で終える。 */
+const TEXT = {
+  notHere: 'この場所ではパスキーを作れません。',
+  unsupported: 'この端末ではパスキーを使えません。iOS 18以降が必要です。',
+  startFailed: '始められませんでした。もう一度お試しください。',
+  signinFailed: 'サインインできませんでした。もう一度お試しください。',
+  notBackup: 'バックアップのファイルではありません。',
+  backupMismatch: 'このバックアップのパスキーで、鍵を開けませんでした。',
+  notThisBackup: 'このパスキーのバックアップではありません。',
+  badSecret: '秘密鍵の形が正しくありません。',
+  importFailed: '取り込めませんでした。もう一度お試しください。',
+  noKeyInfo: 'この端末には、このパスキーの鍵の情報がありません。',
+  deriveNote: '以前、別の鍵を取り込んで使っていた場合は、別のアカウントになります。',
+}
+
 async function guard(): Promise<string | null> {
-  if (!passkeyHostAllowed()) return 'この場所ではパスキーを作れません。'
-  if (!(await passkeysUsable())) return 'この端末ではパスキーを使えません。'
+  if (!passkeyHostAllowed()) return TEXT.notHere
+  if (!(await passkeysUsable())) return TEXT.unsupported
   return null
 }
 
 export function signinScreen(onDone: Done) {
   document.body.className = ''
-  const error = h('p', { class: 'sheet-error', role: 'alert' })
+  // お知らせ（使えない端末）とエラーは、ボタンの上に1行
+  const notice = h('p', { class: 'signin-notice', role: 'status' })
   const start = button({ class: 'primary' }, 'パスキーで始める')
   start.addEventListener('click', async () => {
-    error.textContent = ''
+    notice.textContent = ''
     const g = await guard()
-    if (g) return void (error.textContent = g)
+    if (g) return void (notice.textContent = g)
     start.disabled = true
     try {
       onDone(await startWithNewPasskey())
     } catch (e) {
-      if (!isUserCancel(e)) error.textContent = '始められませんでした。もう一度お試しください。'
+      if (!isUserCancel(e)) notice.textContent = TEXT.startFailed
     } finally {
       start.disabled = false
     }
   })
   const existing = button({ class: 'text-button', onclick: () => existingSheet(onDone) }, '既存のキーではじめる')
+  // 開いたときに、この端末でパスキーが使えるかを見る。使えなければ、先に1行で伝え、主ボタンを押せなくする
+  void passkeysUsable().then((ok) => {
+    if (ok) return
+    notice.textContent = TEXT.unsupported
+    start.disabled = true
+  })
 
   replaceChildren(
     document.getElementById('app')!,
@@ -54,15 +77,18 @@ export function signinScreen(onDone: Done) {
       h(
         'div',
         { class: 'signin-hero' },
-        h('img', { src: '/icons/icon-192.png', alt: '', width: 192, height: 192 }),
+        h('img', { src: '/icons/icon-192.png', alt: '', width: 112, height: 112 }),
         h('h1', {}, 'メッセージ'),
       ),
-      h('div', { class: 'signin-actions' }, error, start, existing),
+      h('div', { class: 'signin-actions' }, notice, start, existing),
     ),
   )
 }
 
-/** 「既存のキーではじめる」：すでにあるパスキー、または秘密鍵の取り込み（nsec の貼り付けはここだけ）。 */
+/**
+ * 「既存のキーではじめる」：上から「パスキーでサインイン」「バックアップのファイルで入る」「秘密鍵を取り込む」。
+ * nsec の貼り付けは、「秘密鍵を取り込む」の次の画面だけ。
+ */
 function existingSheet(onDone: Done) {
   const s = openSheet({ title: '既存のキーではじめる', closeLabel: 'x' })
   const error = h('p', { class: 'sheet-error', role: 'alert' })
@@ -78,36 +104,7 @@ function existingSheet(onDone: Done) {
       if (r.status === 'ambiguous') return chooseAccount(s, r.candidates, onDone)
       unknownPasskey(s, r.credentialId, onDone)
     } catch (e) {
-      if (!isUserCancel(e)) error.textContent = 'サインインできませんでした。もう一度お試しください。'
-    }
-  })
-
-  const nsec = h('input', {
-    type: 'password',
-    autocomplete: 'off',
-    autocapitalize: 'off',
-    autocorrect: 'off',
-    spellcheck: 'false',
-    placeholder: 'nsec1…',
-    'aria-label': '秘密鍵',
-    class: 'mono',
-  })
-  const importButton = button({ class: 'secondary' }, '秘密鍵を取り込む')
-  importButton.addEventListener('click', async () => {
-    error.textContent = ''
-    const bytes = parseSecret(nsec.value)
-    if (!bytes) return void (error.textContent = '秘密鍵の形が正しくありません。')
-    nsec.value = ''
-    const g = await guard()
-    if (g) {
-      bytes.fill(0)
-      return void (error.textContent = g)
-    }
-    try {
-      const info = await importSecretKey(bytes) // wrap モード。bytes はここでゼロにされる
-      backupStep(s, info, onDone)
-    } catch (e) {
-      if (!isUserCancel(e)) error.textContent = '取り込めませんでした。もう一度お試しください。'
+      if (!isUserCancel(e)) error.textContent = TEXT.signinFailed
     }
   })
 
@@ -126,7 +123,7 @@ function existingSheet(onDone: Done) {
     } catch {
       infos = []
     }
-    if (!infos.length) return void (error.textContent = 'バックアップのファイルではありません。')
+    if (!infos.length) return void (error.textContent = TEXT.notBackup)
     const g = await guard()
     if (g) return void (error.textContent = g)
     if (infos.length > 1) return chooseBackup(s, infos, onDone)
@@ -138,16 +135,50 @@ function existingSheet(onDone: Done) {
     login,
     backupFile,
     button({ class: 'secondary', onclick: () => backupFile.click() }, 'バックアップのファイルで入る'),
-    h('div', { class: 'to-field field' }, nsec),
-    importButton,
+    button({ class: 'secondary', onclick: () => importStep(s, onDone) }, '秘密鍵を取り込む'),
   )
+}
+
+/** 秘密鍵の取り込み（wrap モード）。nsec の貼り付けは、ここだけ。 */
+function importStep(s: Sheet, onDone: Done) {
+  const error = h('p', { class: 'sheet-error', role: 'alert' })
+  const nsec = h('input', {
+    type: 'password',
+    autocomplete: 'off',
+    autocapitalize: 'off',
+    autocorrect: 'off',
+    spellcheck: 'false',
+    placeholder: 'nsec1…',
+    'aria-label': '秘密鍵',
+    class: 'mono',
+  })
+  const importButton = button({ class: 'primary' }, '取り込む')
+  importButton.addEventListener('click', async () => {
+    error.textContent = ''
+    const bytes = parseSecret(nsec.value)
+    if (!bytes) return void (error.textContent = TEXT.badSecret)
+    nsec.value = ''
+    const g = await guard()
+    if (g) {
+      bytes.fill(0)
+      return void (error.textContent = g)
+    }
+    try {
+      const info = await importSecretKey(bytes) // wrap モード。bytes はここでゼロにされる
+      backupStep(s, info, onDone)
+    } catch (e) {
+      if (!isUserCancel(e)) error.textContent = TEXT.importFailed
+    }
+  })
+  replaceChildren(s.body, error, h('div', { class: 'to-field field' }, nsec), importButton)
+  nsec.focus()
 }
 
 async function enterWithBackup(s: Sheet, info: NostrKeyInfo, onDone: Done, error: HTMLElement) {
   try {
     finish(s, onDone, await signInWithBackup(info))
   } catch (e) {
-    if (!isUserCancel(e)) error.textContent = 'このバックアップのパスキーで、鍵を開けませんでした。'
+    if (!isUserCancel(e)) error.textContent = TEXT.backupMismatch
   }
 }
 
@@ -184,6 +215,7 @@ function finish(s: Sheet, onDone: Done, pubkey: string) {
 function chooseAccount(s: Sheet, candidates: NostrKeyInfo[], onDone: Done) {
   replaceChildren(
     s.body,
+    h('p', { class: 'sheet-message' }, 'アカウントを選ぶ'),
     candidates.map((c) =>
       button({ class: 'item action mono', onclick: () => finish(s, onDone, useKeyInfo(c)) }, shortNpub(c.pubkey)),
     ),
@@ -192,7 +224,7 @@ function chooseAccount(s: Sheet, candidates: NostrKeyInfo[], onDone: Done) {
 
 /** この端末にこのパスキーの鍵の情報がないとき。導出するのは、ユーザーが選んだときだけ。 */
 function unknownPasskey(s: Sheet, credentialId: string, onDone: Done) {
-  const error = h('p', { class: 'sheet-error', role: 'alert' }, 'この端末には、このパスキーの鍵の情報がありません。')
+  const error = h('p', { class: 'sheet-error', role: 'alert' })
   const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true }) as HTMLInputElement
   file.addEventListener('change', async () => {
     const f = file.files?.[0]
@@ -206,11 +238,12 @@ function unknownPasskey(s: Sheet, credentialId: string, onDone: Done) {
       if (!match) throw new Error('no match')
       finish(s, onDone, useKeyInfo(match))
     } catch {
-      error.textContent = 'このパスキーのバックアップではありません。'
+      error.textContent = TEXT.notThisBackup
     }
   })
   replaceChildren(
     s.body,
+    h('p', { class: 'sheet-message' }, TEXT.noKeyInfo),
     error,
     file,
     button({ class: 'primary', onclick: () => file.click() }, 'バックアップのファイルを選ぶ'),
@@ -219,7 +252,7 @@ function unknownPasskey(s: Sheet, credentialId: string, onDone: Done) {
 }
 
 /**
- * 「このパスキーの鍵で始める」の確認（連絡先の「このパスキーで開く」と同じ）。
+ * 「このパスキーの鍵で始める」の確認（4つのアプリで同じ）。
  * 秘密鍵を取り込んだパスキーで導出すると、取り込んだ鍵とは別のアカウントになるので、押す前に1文で伝える。
  */
 function confirmDerive(s: Sheet, credentialId: string, onDone: Done) {
@@ -230,12 +263,12 @@ function confirmDerive(s: Sheet, credentialId: string, onDone: Done) {
     try {
       finish(s, onDone, await deriveFromPasskey(credentialId))
     } catch (e) {
-      if (!isUserCancel(e)) error.textContent = 'サインインできませんでした。もう一度お試しください。'
+      if (!isUserCancel(e)) error.textContent = TEXT.signinFailed
     }
   })
   replaceChildren(
     s.body,
-    h('p', { class: 'sheet-message' }, '以前、別の鍵を取り込んで使っていた場合は、別のアカウントになります。'),
+    h('p', { class: 'sheet-message' }, TEXT.deriveNote),
     error,
     go,
     button({ class: 'secondary', onclick: () => unknownPasskey(s, credentialId, onDone) }, 'やめる'),

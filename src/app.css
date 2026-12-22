@@ -1208,13 +1208,15 @@ dialog.sheet::backdrop {
   margin-top: var(--gap-lg);
 }
 
-/* ── 初回の画面 ── */
+/* ── 初回の画面（flow.signin）：4つのアプリで共通の形 ──
+   上の余白の真ん中にアイコンと名前、下にボタン2つ（主ボタン、テキストボタン）。お知らせはボタンの上に1行 */
 
 .signin {
   min-height: 100dvh;
   box-sizing: border-box;
   display: grid;
   grid-template-rows: 1fr auto;
+  gap: var(--gap-xl);
   padding: calc(var(--safe-top) + var(--gap-xl)) calc(var(--inset-page) + var(--safe-right))
     calc(var(--gap-xl) + var(--safe-bottom)) calc(var(--inset-page) + var(--safe-left));
 }
@@ -1224,29 +1226,41 @@ dialog.sheet::backdrop {
   place-content: center;
   justify-items: center;
   gap: var(--gap-lg);
+  text-align: center;
 }
 
 .signin-hero img {
-  width: calc(var(--avatar-detail) * 1.25);
-  height: calc(var(--avatar-detail) * 1.25);
-  border-radius: var(--radius-surface);
+  width: var(--icon-welcome);
+  height: var(--icon-welcome);
+  border-radius: var(--radius-app-icon);
 }
 
 .signin-hero h1 {
   margin: 0;
-  font: var(--text-name);
+  font: var(--text-welcome);
 }
 
 .signin-actions {
   display: grid;
-  gap: var(--gap-sm);
-  max-width: 24em;
+  gap: var(--gap-md);
   width: 100%;
+  max-width: 22em;
   margin: 0 auto;
 }
 
 .signin-actions .text-button {
   justify-self: center;
+}
+
+.signin-notice {
+  margin: 0;
+  font: var(--text-label);
+  color: var(--label-secondary);
+  text-align: center;
+}
+
+.signin-notice:empty {
+  display: none;
 }
 
 /* ── 画面遷移（View Transitions） ── */
