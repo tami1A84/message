@@ -14,7 +14,7 @@ import {
   type Filter,
 } from '../lib/store'
 import type { Conversation } from '../lib/db'
-import { EDGE_GUARD, avatar, confirmSheet, nameOf, openMenu } from './common'
+import { EDGE_GUARD, avatar, confirmSheet, homeScreenNotice, nameOf, openMenu } from './common'
 import { go } from './router'
 import { openCompose } from './compose'
 
@@ -193,7 +193,7 @@ export function listScreen() {
   replaceChildren(
     document.getElementById('app')!,
     h('header', { class: 'top' }, editButton, title, filterButton),
-    h('main', {}, list),
+    h('main', {}, list, homeScreenNotice()),
     bottom,
   )
   draw()
