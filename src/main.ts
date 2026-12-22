@@ -2,6 +2,7 @@
 
 import './app.css'
 import { button, h } from './lib/dom'
+import { followKeyboard } from './lib/keyboard'
 import { currentPubkey } from './lib/keys'
 import { defaultInbox, inboxPromptShown, markInboxPromptShown, onChange, saveInbox, start, state } from './lib/store'
 import { openSheet } from './ui/common'
@@ -21,24 +22,6 @@ function render(route: Route) {
   else if (route.name === 'details') cleanup = detailsScreen(app, route)
   else if (route.name === 'settings') cleanup = settingsScreen()
   else cleanup = listScreen()
-}
-
-/** キーボード：会話の下部をキーボードのすぐ上に置き、Safari が押し上げた分を打ち消す。 */
-function trackViewport() {
-  const vv = window.visualViewport
-  if (!vv) return
-  const root = document.documentElement.style
-  const update = () => {
-    const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
-    root.setProperty('--kb', `${kb}px`)
-    root.setProperty('--vv-top', `${vv.offsetTop}px`)
-    root.setProperty('--vv-h', `${vv.height}px`)
-    // キーボードが出ている間は、下のセーフエリアの余白は要らない
-    root.setProperty('--safe-bottom-open', kb > 0 ? '0px' : 'var(--safe-bottom)')
-  }
-  vv.addEventListener('resize', update)
-  vv.addEventListener('scroll', update)
-  update()
 }
 
 /** 自分の受信用のリレーがないとき、サインインのあと一度だけ出す。押したときにだけ送る。 */
@@ -79,7 +62,7 @@ async function signedIn(pubkey: string) {
 }
 
 async function boot() {
-  trackViewport()
+  followKeyboard()
   const me = currentPubkey()
   if (me) return signedIn(me)
   // 鍵がなければ、サインインのあとでリンクの会話を開く
