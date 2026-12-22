@@ -39,7 +39,7 @@ materials:
 - 復号したメッセージ、会話の一覧、既読の位置、プロフィール、ブロックは IndexedDB に、鍵（公開鍵）ごとに保存する（保存の範囲は `flow.receive`）。
 - 起動したら、まず保存した一覧を出し（500ms以内）、それからリレーに新着を取りに行く。
 - 初回の同期のあとで `navigator.storage.persist()`。
-- Safariのタブで開いている（`navigator.standalone !== true`）ときは、一覧の最下部に一度だけ「ホーム画面に追加すると通知が届きます」を出す（閉じたら二度と出さない）。
+- Safariのタブで開いている（`navigator.standalone !== true`）ときは、一覧の最下部に一度だけ「Safariの共有メニューから「ホーム画面に追加」すると、通知が届き、データが消えにくくなります。」を出す（閉じたら二度と出さない。`foundation.family`）。
 - Service Worker で骨組み（HTML、CSS、JS、アイコン）をキャッシュする。アイコンや骨組みを変えたらキャッシュ名を上げる。
 - リレーのWebSocketは `visibilitychange` と `pageshow` で張り直す。
 
