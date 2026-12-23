@@ -25,4 +25,4 @@ npm run build    # dist/ に書き出し
 - `src/lib/db.ts` — 鍵ごとの IndexedDB。ログアウトで消す。
 - `src/ui/` — 一覧、会話、相手の情報、鍵とリレー、新規メッセージ、初回の画面。
 - `src/app.css` — スタイル。トークンは `.ghost/materials/tokens.css` だけから読む。
-- `public/icons/` — `.ghost/materials/app-icon-source.jpg` から書き出したアイコン（180・192・512・512 maskable）。
+- `public/icons/` — `.ghost/materials/app-icon-square.jpg`・`app-icon-maskable.jpg` から `python3 scripts/build-icons.py` で書き出したアイコン（`art-*.png` はアプリの中で見せる元の絵）。

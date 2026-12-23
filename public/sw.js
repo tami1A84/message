@@ -1,12 +1,12 @@
 // 骨組み（HTML、CSS、JS、アイコン）をキャッシュする（platform.safari）。
 // アイコンや骨組みを変えたら CACHE の番号を上げる。
-const CACHE = 'message-shell-v2'
+const CACHE = 'message-shell-v3'
 /** 自分のアイコン（プロフィールの写真）だけを入れておくキャッシュ。ログアウトで消す。 */
 const AVATAR_CACHE = 'message-my-avatar-v1'
 const AVATAR_KEY = '/__my-avatar-url'
 /** 連絡先（フォローしている人）の写真。ページが入れ、ここでは先に出すだけ。ログアウトで消す。 */
 const CONTACT_CACHE = 'message-contact-avatars-v1'
-const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/apple-touch-icon.png']
+const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/art-192.png', '/icons/apple-touch-icon.png']
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))
