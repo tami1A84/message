@@ -77,7 +77,7 @@ export function signinScreen(onDone: Done) {
       h(
         'div',
         { class: 'signin-hero' },
-        h('img', { src: '/icons/icon-192.png', alt: '', width: 112, height: 112 }),
+        h('img', { src: '/icons/art-192.png', alt: '', width: 112, height: 112 }),
         h('h1', {}, 'メッセージ'),
       ),
       h('div', { class: 'signin-actions' }, notice, start, existing),
