@@ -17,11 +17,11 @@ import {
   peerInboxKnown,
   resend,
   sendText,
-  setBlocked,
   setDraft,
   state,
 } from '../lib/store'
 import { avatar, confirmSheet, nameOf, openSheet } from './common'
+import { block } from './block'
 import { bubbleContent, reactionsLabel, reactionsView } from './bubble'
 import { openReactions } from './reactions'
 import { openEmojiSheet } from './emoji'
@@ -199,7 +199,7 @@ export function threadScreen(_root: HTMLElement, route: Route) {
           'div',
           { class: 'notice' },
           h('span', {}, '連絡先にない差出人です'),
-          button({ class: 'text-button', onclick: () => void block() }, `${nameOf(peer)}さんをブロック`),
+          button({ class: 'text-button', onclick: () => void blockPeer() }, `${nameOf(peer)}さんをブロック`),
         ),
       )
     }
@@ -283,9 +283,9 @@ export function threadScreen(_root: HTMLElement, route: Route) {
     content.addEventListener('contextmenu', (e) => e.preventDefault())
   }
 
-  async function block() {
+  async function blockPeer() {
     if (await confirmSheet(null, `${nameOf(peer)}さんをブロック`)) {
-      await setBlocked(peer, true)
+      void block(peer)
       back()
     }
   }

@@ -5,7 +5,8 @@ import { button, h, replaceChildren } from '../lib/dom'
 import { icon } from '../lib/icons'
 import { middleEllipsis } from '../lib/format'
 import { onFamilyDomain } from '../lib/keys'
-import { loadProfiles, onChange, profileOf, setBlocked, setMuted, state } from '../lib/store'
+import { loadProfiles, onChange, profileOf, setMuted, state } from '../lib/store'
+import { block, unblock } from './block'
 import { avatar, confirmSheet, copyText, nameOf } from './common'
 import { back, go, type Route } from './router'
 
@@ -64,8 +65,8 @@ export function detailsScreen(_root: HTMLElement, route: Route) {
       {
         class: 'item destructive',
         onclick: async () => {
-          if (blocked) return setBlocked(peer, false)
-          if (await confirmSheet(null, blockLabel)) await setBlocked(peer, true)
+          if (blocked) return unblock(peer)
+          if (await confirmSheet(null, blockLabel)) await block(peer)
         },
       },
       blockLabel,

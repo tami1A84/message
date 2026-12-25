@@ -3,8 +3,11 @@
 
 import { SimplePool } from 'nostr-tools/pool'
 import type { Event, Filter } from 'nostr-tools'
+import { verifyEvent } from 'nostr-tools/pure'
 import { isValid as nip05IsValid, queryProfile } from 'nostr-tools/nip05'
+import { BLOCKS_KIND } from './blocks'
 import { httpsOnly, relayUrl } from './format'
+import { ask, type Reached } from './reach'
 
 /**
  * プロフィールや受信用のリレーを探すところ（アグリゲーターリレー）。
@@ -94,6 +97,28 @@ export async function fetchContacts(pubkey: string): Promise<string[] | null> {
   const e = newestByAuthor(events).get(pubkey)
   if (!e) return null
   return e.tags.filter((t) => t[0] === 'p' && /^[0-9a-f]{64}$/.test(t[1] ?? '')).map((t) => t[1]!)
+}
+
+/** 自分の関係リスト（kind:10002）。ブロックの一覧の置き場所。読めなければ null。 */
+export async function fetchOwnRelays(pubkey: string): Promise<{ read: string[]; write: string[] } | null> {
+  const { events, reached } = await ask(AGGREGATORS, { kinds: [10002], authors: [pubkey] }, 4000)
+  if (!reached) return null
+  const e = newestByAuthor(events.filter((x) => x.kind === 10002 && x.pubkey === pubkey && verifyEvent(x))).get(pubkey)
+  const read: string[] = []
+  const write: string[] = []
+  for (const t of e?.tags ?? []) {
+    const url = t[0] === 'r' ? relayUrl(t[1]) : null
+    if (!url) continue
+    if (t[2] !== 'write' && !read.includes(url)) read.push(url)
+    if (t[2] !== 'read' && !write.includes(url)) write.push(url)
+  }
+  return { read: read.slice(0, 10), write: write.slice(0, 10) }
+}
+
+/** ブロックの一覧（kind:10000）を、返事をしたリレーの数と一緒に読む。 */
+export async function askBlocks(pubkey: string, relays: string[]): Promise<Reached> {
+  const got = await ask(relays, { kinds: [BLOCKS_KIND], authors: [pubkey] }, 5000)
+  return { ...got, events: got.events.filter((e) => e.kind === BLOCKS_KIND && e.pubkey === pubkey && verifyEvent(e)) }
 }
 
 /** カスタム絵文字の一覧（NIP-30）：kind:10030 の emoji タグ → a タグのセットの emoji タグ。同じ名前は先のもの。 */

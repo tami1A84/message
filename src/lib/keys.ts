@@ -69,6 +69,20 @@ export const signer: Signer = {
   signEvent: async (e) => keys.signEvent(e),
 }
 
+/** 自分宛てに暗号化したもの（ブロックの一覧）を開く。ほかのアプリの古い書き方（NIP-04）も読む。 */
+export async function openOwn(payload: string): Promise<string> {
+  const me = currentPubkey()
+  if (!me) throw new Error('no key')
+  return payload.includes('?iv=') ? keys.nip04Decrypt(me, payload) : keys.nip44Decrypt(me, payload)
+}
+
+/** 自分だけが開ける形に暗号化する。 */
+export async function sealOwn(text: string): Promise<string> {
+  const me = currentPubkey()
+  if (!me) throw new Error('no key')
+  return keys.nip44Encrypt(me, text)
+}
+
 /** 「パスキーで始める」：新しいパスキーと、その PRF から直接作る Nostr の鍵。 */
 export async function startWithNewPasskey(): Promise<string> {
   const credentialId = await keys.createPasskey({
