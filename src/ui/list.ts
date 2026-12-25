@@ -15,6 +15,7 @@ import {
 } from '../lib/store'
 import type { Conversation } from '../lib/db'
 import { EDGE_GUARD, avatar, confirmSheet, homeScreenNotice, nameOf, openMenu } from './common'
+import { shareBlocks } from './block'
 import { go } from './router'
 import { openCompose } from './compose'
 
@@ -85,6 +86,14 @@ export function listScreen() {
       setSelecting(false)
     }
   })
+  // 前からこの端末だけにあるブロックを、共通の一覧に入れる（押したときだけ）
+  const share = button({ class: 'text-button' }, 'ほかのアプリでもブロック')
+  const shareRow = h('p', { class: 'share-blocks', hidden: true }, share)
+  share.addEventListener('click', async () => {
+    share.disabled = true
+    await shareBlocks()
+    share.disabled = false
+  })
   const bottom = h('div', { class: 'bottom' })
 
   function meEntry(): HTMLElement {
@@ -127,6 +136,7 @@ export function listScreen() {
   function draw() {
     const convs = conversationsFor(filter).filter((c) => !hits || hits.has(c.peer))
     replaceChildren(list, convs.map(row))
+    shareRow.hidden = filter !== 'blocked' || selecting || !state.blockedHere.size
     drawBottom()
   }
 
@@ -193,7 +203,7 @@ export function listScreen() {
   replaceChildren(
     document.getElementById('app')!,
     h('header', { class: 'top' }, editButton, title, filterButton),
-    h('main', {}, list, homeScreenNotice()),
+    h('main', {}, list, shareRow, homeScreenNotice()),
     bottom,
   )
   draw()

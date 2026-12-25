@@ -2,6 +2,7 @@
 
 import type { Event } from 'nostr-tools/pure'
 import * as db from './db'
+import { BlockBook, changeBlocks, parsePrivate, takeEvent, emptyBlocks } from './blocks'
 import type { Conversation, Message, Profile } from './db'
 import {
   KIND_CHAT,
@@ -16,17 +17,20 @@ import {
   wrapFor,
   type Rumor,
 } from './nip17'
-import { signer } from './keys'
+import { openOwn, sealOwn, signer } from './keys'
 import { cacheContactPictures, cacheMyAvatar } from './avatar-cache'
 import { selfCopiesToResend } from './self-copy'
 import {
   AGGREGATORS,
   DEFAULT_INBOX,
+  INDEXER_FALLBACK,
   MAX_INBOX,
+  askBlocks,
   cleanProfile,
   fetchContacts,
   fetchEmojiList,
   fetchInbox,
+  fetchOwnRelays,
   fetchProfiles,
   pool,
   publish,
@@ -48,7 +52,10 @@ export const state = {
   profiles: new Map<string, Profile>(),
   conversations: new Map<string, Conversation>(),
   contacts: null as Set<string> | null,
+  /** 隠す人：@twig のアプリで共通の一覧と、まだこの端末だけにいる人 */
   blocked: new Set<string>(),
+  /** まだ共通の一覧に入っていない、この端末だけのブロック */
+  blockedHere: new Set<string>(),
   /** null は「まだ分からない」、[] は「設定がない」。 */
   myInbox: null as string[] | null,
   peerInbox: new Map<string, { relays: string[]; at: number }>(),
@@ -77,7 +84,9 @@ export async function start(me: string): Promise<void> {
   for (const c of convs) state.conversations.set(c.peer, c)
   for (const p of profiles) state.profiles.set(p.pubkey, p)
   cacheMyAvatar(state.profiles.get(me)?.picture)
-  state.blocked = new Set(await db.getMeta<string[]>('blocked', []))
+  state.blockedHere = new Set(await db.getMeta<string[]>('blocked', []))
+  book.start(me)
+  mergeBlocked()
   const contacts = await db.getMeta<string[] | null>('contacts', null)
   state.contacts = contacts ? new Set(contacts) : null
   state.myInbox = await db.getMeta<string[] | null>('myInbox', null)
@@ -109,6 +118,7 @@ export async function stop(): Promise<void> {
 
 async function refreshFromNetwork() {
   const me = state.me
+  void syncBlocks()
   const [inbox, contacts, emoji] = await Promise.allSettled([fetchInbox(me), fetchContacts(me), fetchEmojiList(me)])
   if (inbox.status === 'fulfilled') {
     state.myInbox = inbox.value.relays
@@ -133,6 +143,7 @@ function reconnect() {
   sub?.close()
   sub = null
   subscribe()
+  if (Date.now() - blocksAt > 60_000) void syncBlocks()
 }
 
 // ── 受け取る ──────────────────────────────────
@@ -179,6 +190,15 @@ async function processQueue() {
   processing = true
   const touched = new Set<string>()
   try {
+    // 新しい差出人をより分けられるように、ブロックの一覧を先に開く。Face ID は、包みを開くのと同じ1回
+    if (book.locked && blockAsks < 2) {
+      try {
+        await book.open()
+      } catch {
+        blockAsks++
+        if (blockAsks < 2) return waitForGesture()
+      }
+    }
     while (queue.length) {
       const wrap = queue[0]!
       let result
@@ -186,16 +206,7 @@ async function processQueue() {
         result = await unwrap(signer, wrap, state.me, (pk) => state.blocked.has(pk))
       } catch (e) {
         if (isUserCancel(e)) {
-          waitingForGesture = true
-          window.addEventListener(
-            'pointerup',
-            () => {
-              waitingForGesture = false
-              void processQueue()
-            },
-            { once: true },
-          )
-          return
+          return waitForGesture()
         }
         result = null
       }
@@ -212,6 +223,18 @@ async function processQueue() {
     for (const p of touched) emit(p)
     if (touched.size) void loadProfiles([...touched])
   }
+}
+
+function waitForGesture() {
+  waitingForGesture = true
+  window.addEventListener(
+    'pointerup',
+    () => {
+      waitingForGesture = false
+      void processQueue()
+    },
+    { once: true },
+  )
 }
 
 function isOneToOne(rumor: Rumor): boolean {
@@ -629,6 +652,128 @@ export async function refreshEmojiList(): Promise<boolean> {
   }
 }
 
+// ── ブロック（@twig のアプリで共通。flow.receive） ────────────
+
+const book = new BlockBook('message', openOwn, () => {
+  mergeBlocked()
+  emit()
+}, false)
+/** 一覧を開く Face ID を閉じた回数。2回で、次に開くまで求めない */
+let blockAsks = 0
+let blocksAt = 0
+
+function mergeBlocked() {
+  state.blocked = new Set([...book.people, ...state.blockedHere])
+}
+
+const uniq = (xs: string[]) => [...new Set(xs)]
+interface OwnRelays {
+  read: string[]
+  write: string[]
+}
+/** 自分の関係リスト。読めなければ前回のもの。どちらもなければ null */
+async function ownRelays(): Promise<OwnRelays | null> {
+  const got = await fetchOwnRelays(state.me)
+  if (!got) return db.getMeta<OwnRelays | null>('myRelays', null)
+  await db.setMeta('myRelays', got)
+  return got
+}
+const blockReads = (r: OwnRelays) => uniq([...r.write, ...r.read, INDEXER_FALLBACK])
+const blockWrites = (r: OwnRelays) => uniq([...r.write, INDEXER_FALLBACK])
+
+/** 共通の一覧を読む。読めなければ前回のまま。 */
+async function syncBlocks() {
+  const { me } = state
+  blocksAt = Date.now()
+  try {
+    const relays = await ownRelays()
+    if (!relays) return
+    const { events } = await askBlocks(me, blockReads(relays))
+    if (state.me !== me) return
+    if (events.some((e) => e.content !== book.list.sealed)) blockAsks = 0
+    book.take(events)
+    await dropShared()
+    if (book.locked) void processQueue()
+  } catch {
+    /* 前回の一覧で続ける */
+  }
+}
+
+/** もう共通の一覧にいる人は、この端末だけのブロックから外す（ほかのアプリで解除できるように）。 */
+async function dropShared() {
+  const left = [...state.blockedHere].filter((p) => !book.has(p))
+  if (left.length === state.blockedHere.size) return
+  state.blockedHere = new Set(left)
+  await db.setMeta('blocked', left)
+  mergeBlocked()
+}
+
+/**
+ * 共通の一覧を変える。直前に最新を読み直し、差分だけを当てる。
+ * 読めなかったとき、手元より古い版しか返らなかったとき、暗号化された部分を開けなかったときは書かない。
+ */
+async function writeBlocks(change: { add?: string[]; remove?: string[] }): Promise<void> {
+  const { me } = state
+  // 押した処理の中で Face ID を開いておく（リレーを待ったあとでは、Safari が出さないことがある）
+  const key = sealOwn('unlock')
+  key.catch(() => {})
+  const relays = await ownRelays()
+  if (!relays) throw new Error('no relays')
+  const { events, reached, asked } = await askBlocks(me, blockReads(relays))
+  await key
+  if (state.me !== me) throw new Error('signed out')
+  const newest = events.reduce<Event | null>((a, e) => (!a || takeEvent(takeEvent(emptyBlocks(), a, me), e, me).id === e.id ? e : a), null)
+  if (!reached || (!newest && (book.list.id !== '' || reached * 2 <= asked))) throw new Error('not read')
+  if (newest && newest.id !== book.list.id && takeEvent(book.list, newest, me) === book.list) throw new Error('older list')
+  const priv = newest?.content.trim() ? parsePrivate(await openOwn(newest.content)) : []
+  const draft = changeBlocks(newest, priv, change, Math.floor(Date.now() / 1000))
+  if (!draft) {
+    if (newest) book.wrote(newest, priv.length ? JSON.stringify(priv) : '')
+    return
+  }
+  const { plain, ...template } = draft
+  const signed = (await signer.signEvent({ ...template, content: plain ? await sealOwn(plain) : '' })) as Event
+  if (signed.pubkey !== me || !(await publish(blockWrites(relays), signed))) throw new Error('not delivered')
+  book.wrote(signed, plain)
+}
+
+// 続けて押しても、前の書き込みが届いてから次を書く（同時に書くと、片方が消えるため）
+let writing: Promise<unknown> = Promise.resolve()
+function inTurn(job: () => Promise<void>): Promise<void> {
+  const run = writing.then(job)
+  writing = run.catch(() => {})
+  return run
+}
+
+/**
+ * ブロックする・解除する。この端末ではすぐ隠し、共通の一覧に入れる。入れられなければ、この端末だけのブロックとして残る。
+ * まだ共通の一覧にいない、この端末だけのブロックも一緒に入れる。
+ */
+export async function setBlocked(peer: string, blocked: boolean): Promise<void> {
+  if (blocked) {
+    state.blockedHere.add(peer)
+    await db.setMeta('blocked', [...state.blockedHere])
+    mergeBlocked()
+    emit(peer)
+    return shareBlocked()
+  }
+  const others = [...state.blockedHere].filter((p) => p !== peer)
+  if (book.has(peer) || book.locked) await inTurn(() => writeBlocks({ add: others, remove: [peer] }))
+  state.blockedHere.delete(peer)
+  await db.setMeta('blocked', [...state.blockedHere])
+  await dropShared()
+  mergeBlocked()
+  emit(peer)
+}
+
+/** この端末だけのブロックを、共通の一覧に入れる（押したときだけ）。 */
+export async function shareBlocked(): Promise<void> {
+  if (!state.blockedHere.size) return
+  await inTurn(() => writeBlocks({ add: [...state.blockedHere] }))
+  await dropShared()
+  emit()
+}
+
 // ── この端末の中だけの操作 ────────────────────
 
 export const messagesOf = db.messagesOf
@@ -655,13 +800,6 @@ export async function deleteConversations(peers: string[]) {
     state.conversations.delete(p)
   }
   emit()
-}
-
-export async function setBlocked(peer: string, blocked: boolean) {
-  if (blocked) state.blocked.add(peer)
-  else state.blocked.delete(peer)
-  await db.setMeta('blocked', [...state.blocked])
-  emit(peer)
 }
 
 export async function setMuted(peer: string, muted: boolean) {
@@ -704,5 +842,8 @@ export async function search(query: string): Promise<Set<string>> {
 
 export async function wipe(me: string) {
   await stop()
+  book.forget(me)
+  state.blockedHere = new Set()
+  mergeBlocked()
   await db.deleteDb(me)
 }

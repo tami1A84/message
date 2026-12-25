@@ -1338,3 +1338,8 @@ html[data-nav='back']::view-transition-new(root) {
     opacity: 0;
   }
 }
+
+.share-blocks {
+  margin: var(--gap-md) var(--inset-page);
+  text-align: center;
+}
