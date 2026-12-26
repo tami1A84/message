@@ -11,7 +11,7 @@ import { loadProfiles, onChange, saveInbox, state, wipe } from '../lib/store'
 import { avatar, confirmSheet, copyText, errorSheet, nameOf, openSheet } from './common'
 import { back } from './router'
 
-export function settingsScreen() {
+export function settingsScreen(root: HTMLElement) {
   document.body.className = 'grouped'
   void loadProfiles([state.me])
   const npub = npubEncode(state.me)
@@ -160,7 +160,7 @@ export function settingsScreen() {
 
   const off = onChange(() => draw())
   replaceChildren(
-    document.getElementById('app')!,
+    root,
     h(
       'header',
       { class: 'top' },
