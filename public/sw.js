@@ -107,6 +107,8 @@ self.addEventListener('fetch', (e) => {
     return
   }
   if (url.origin !== self.location.origin) return
+  // 隅のゴーストへの取り次ぎ（here.html）は、骨組みの '/' を上書きしないように、触らない
+  if (url.pathname === '/here.html' || url.pathname === '/here.js') return
   if (req.mode === 'navigate') {
     // HTML はネットワークを先に。届かなければ保存した骨組み。
     e.respondWith(
