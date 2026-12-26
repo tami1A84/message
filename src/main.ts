@@ -1,10 +1,12 @@
 // 起動：保存した会話をすぐ出し（500ms以内）、それからリレーに新着を取りに行く（platform.safari）。
 
+import { decode } from 'nostr-tools/nip19'
 import './app.css'
 import './desktop.css'
 import { deskMode, onDeskChange } from './lib/desk'
 import { button, h, replaceChildren } from './lib/dom'
 import { followKeyboard } from './lib/keyboard'
+import { answerHere, type Opened } from './lib/here'
 import { currentPubkey } from './lib/keys'
 import { defaultInbox, inboxPromptShown, markInboxPromptShown, onChange, saveInbox, start, state } from './lib/store'
 import { startShortcuts } from './lib/shortcuts'
@@ -99,6 +101,20 @@ async function maybeAskInbox() {
   )
 }
 
+/** 隅のゴーストに答える、いま開いている会話。相手の情報を開いているときも、その相手。 */
+function opened(): Opened | null {
+  const me = currentPubkey()
+  if (!me) return null
+  const route = parse()
+  if (route.name !== 'thread' && route.name !== 'details') return { me }
+  try {
+    const d = decode(route.npub)
+    return d.type === 'npub' ? { me, kind: 'person', id: d.data } : { me }
+  } catch {
+    return { me }
+  }
+}
+
 async function signedIn(pubkey: string) {
   await start(pubkey)
   initRouter(render)
@@ -127,4 +143,5 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   void navigator.serviceWorker.register('/sw.js')
 }
 
+answerHere(opened)
 void boot()
