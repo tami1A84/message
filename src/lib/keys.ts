@@ -42,19 +42,32 @@ const RP_ID = rpIdFor(location.hostname) ?? location.hostname
 export const keys = new NosskeyManager({
   cacheOptions: { enabled: true, timeoutMs: 60 * 1000 },
   storageOptions: { enabled: true },
-  prfOptions: { rpId: RP_ID, userVerification: 'required' },
+  prfOptions: {
+    rpId: RP_ID,
+    userVerification: 'required',
+    residentKey: 'required',
+    requireResidentKey: true,
+  },
 })
 
-/** 起動時の確認は getClientCapabilities()。isPrfSupported() は使わない。 */
+/**
+ * 起動時の確認は getClientCapabilities()。isPrfSupported() は使わない。
+ * extension:prf が false と返ったときだけ「使えない」。返さない・取れないときは使える扱い（foundation.family）。
+ * 指紋や顔認証のないPC（Linux など）は userVerifyingPlatformAuthenticator が false になる。スマートフォンやセキュリティキーのパスキーは使えるので、見ない。
+ * http と IP アドレスの場所では使えない。
+ */
 export async function passkeysUsable(): Promise<boolean> {
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost') return false
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)) return false
   const PKC = (globalThis as { PublicKeyCredential?: { getClientCapabilities?: () => Promise<Record<string, boolean>> } })
     .PublicKeyCredential
-  if (!PKC?.getClientCapabilities) return false
+  if (!PKC) return false
+  if (!PKC.getClientCapabilities) return true
   try {
     const caps = await PKC.getClientCapabilities()
-    return caps['extension:prf'] === true && caps['userVerifyingPlatformAuthenticator'] !== false
+    return caps['extension:prf'] !== false
   } catch {
-    return false
+    return true
   }
 }
 
@@ -180,7 +193,7 @@ export async function exportSecretHex(): Promise<string> {
   return keys.exportNostrKey(info)
 }
 
-/** ログアウト：clearCurrentKeyInfo()。clearStoredKeyInfo() は使わない。 */
+/** サインアウト：clearCurrentKeyInfo()。clearStoredKeyInfo() は使わない。 */
 export function signOut() {
   keys.clearCurrentKeyInfo()
 }

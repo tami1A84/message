@@ -1,10 +1,10 @@
 // 「鍵とリレー」（pattern.settings）。ここだけは Nostr の用語を使ってよい。
 
 import { nsecEncode, npubEncode } from 'nostr-tools/nip19'
-import { button, h, replaceChildren } from '../lib/dom'
+import { button, h, replaceChildren, saveFile } from '../lib/dom'
 import { icon } from '../lib/icons'
-import { middleEllipsis, relayUrl } from '../lib/format'
-import { exportSecretHex, signOut } from '../lib/keys'
+import { middleEllipsis, relayUrl, shortNpub } from '../lib/format'
+import { backupCurrent, exportSecretHex, signOut } from '../lib/keys'
 import { forgetContactPictures, forgetMyAvatar } from '../lib/avatar-cache'
 import { MAX_INBOX } from '../lib/relays'
 import { loadProfiles, onChange, saveInbox, state, wipe } from '../lib/store'
@@ -107,9 +107,26 @@ export function settingsScreen() {
       h('section', { class: 'surface' }, relayRows, addRow),
       saveError ? h('p', { class: 'sheet-error', role: 'alert' }, saveError) : null,
       saveButton,
-      h('section', { class: 'surface' }, button({ class: 'item action', onclick: () => void exportKey() }, '秘密鍵を書き出す')),
-      h('section', { class: 'surface' }, button({ class: 'item destructive', onclick: () => void logout() }, 'ログアウト')),
+      h(
+        'section',
+        { class: 'surface' },
+        button({ class: 'item action', onclick: saveBackup }, 'バックアップを保存'),
+        button({ class: 'item action', onclick: () => void exportKey() }, '秘密鍵を書き出す'),
+      ),
+      h('section', { class: 'surface' }, button({ class: 'item destructive', onclick: () => void logout() }, 'サインアウト')),
     )
+  }
+
+  /** 鍵のバックアップのファイル（ほかのアプリと同じ形）。中の鍵は、パスキーがないと開けない。 */
+  function saveBackup() {
+    const info = backupCurrent()
+    if (!info) return errorSheet('保存できませんでした。もう一度お試しください。')
+    const name = `message-backup-${shortNpub(info.pubkey).replace('…', '-')}.json`
+    try {
+      saveFile(new File([JSON.stringify(info, null, 2)], name, { type: 'application/json' }))
+    } catch {
+      errorSheet('保存できませんでした。もう一度お試しください。')
+    }
   }
 
   async function exportKey() {
@@ -131,7 +148,7 @@ export function settingsScreen() {
   }
 
   async function logout() {
-    if (!(await confirmSheet('この端末に保存したメッセージも消えます。', 'ログアウト'))) return
+    if (!(await confirmSheet('この端末に保存したメッセージも消えます。', 'サインアウト'))) return
     const me = state.me
     signOut()
     await wipe(me)
