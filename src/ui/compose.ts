@@ -6,7 +6,8 @@ import { icon } from '../lib/icons'
 import { loadProfiles, onChange, peerInbox, profileOf, sendText, state } from '../lib/store'
 import { lookupNip05 } from '../lib/relays'
 import { avatar, nameOf, openSheet } from './common'
-import { go } from './router'
+import { isDesktop, tip } from '../lib/desk'
+import { openThread } from './router'
 
 const MAX_SUGGESTIONS = 30
 
@@ -49,13 +50,19 @@ export function openCompose() {
   const bottom = h('div', { class: 'compose-bottom' })
 
   const textarea = h('textarea', { rows: 1, placeholder: 'メッセージ', 'aria-label': 'メッセージ', autocapitalize: 'sentences' })
-  const sendButton = button({ class: 'send', 'aria-label': '送信' }, icon('up'))
+  const sendButton = button({ class: 'send', 'aria-label': '送信', title: tip('送信', 'Ctrl+Enter') }, icon('up'))
   sendButton.addEventListener('pointerdown', (e) => e.preventDefault())
   const composer = h('div', { class: 'composer glass' }, textarea)
   textarea.addEventListener('input', () => {
     textarea.style.height = 'auto'
     textarea.style.height = `${textarea.scrollHeight}px`
     drawSend()
+  })
+
+  textarea.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.isComposing || !isDesktop()) return
+    e.preventDefault()
+    if (composer.contains(sendButton)) sendButton.click()
   })
 
   function drawSend() {
@@ -175,7 +182,7 @@ export function openCompose() {
     if (!peer || !text.trim()) return
     await sendText(peer, text)
     s.close()
-    go(`#/c/${npubEncode(peer)}`)
+    openThread(npubEncode(peer))
   })
 
   s.body.append(field, errorLine, suggestions, bottom)

@@ -23,3 +23,4 @@ npx @design-intelligence/ghost pull <当てはまるID…>
 - atwig.xyz への引っ越し（オーナーの決定、2026-12-21、連絡先 issue #20）：4つのアプリを contact・message・post・relay の .atwig.xyz にまとめる。`message.atwig.xyz` で動くときだけ、パスキーの rpId を `atwig.xyz`（4つで共通）にし、「連絡先に追加」のリンクを contact.atwig.xyz に向ける（`src/lib/keys.ts` の `rpIdFor`・`onFamilyDomain`）。今のドメインでの動きは変えない。
 - 初回の画面とサインインは、@twig の4つのアプリ（連絡先・メッセージ・ポスト・リレー）で同じ形・順・言葉にする（オーナーの依頼、2026-12-22）。決まりは `.ghost/flow.signin.md` の「4つのアプリで共通」。1つを変えるときは、4つを一緒に変える。
 - 4つのアプリ（連絡先・メッセージ・ポスト・リレー）で共通にする部品と決まり（鍵とパスキー、人の表し方、時刻、言葉、コピー、リレー、シート、アイコン、トークン）は `.ghost/foundation.family.md` にある。4つに同じ文で置くので、1つを変えるときは4つを一緒に変える（オーナーの依頼、2026-12-22）。共通部品のコピー（同じ名前のファイル）を直すときは、同じ部品を持つアプリのコピーも同じに直す。
+- パソコン（マウスとキーボード）での画面は `.ghost/foundation.desktop.md`。9つのアプリで同じ決まり（前半）と、このアプリの分け方（最後の節）がある。左に会話の一覧、右に会話を並べる（`src/main.ts` の `arrange`、`src/lib/desk.ts`）、キーは `src/lib/shortcuts.ts`。スタイルは `src/desktop.css` だけに書き、ぜんぶを `(hover: hover) and (pointer: fine)` の中に入れる。iPhone の画面は変えない（オーナーの依頼、2026-12-26）。

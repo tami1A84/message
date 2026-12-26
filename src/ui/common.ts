@@ -4,6 +4,7 @@
 import { button, h, replaceChildren } from '../lib/dom'
 import { icon } from '../lib/icons'
 import { displayName, initial } from '../lib/format'
+import { isDesktop } from '../lib/desk'
 import { mayLoadPicture, profileOf, state } from '../lib/store'
 
 export interface Sheet {
@@ -176,6 +177,7 @@ const HOME_NOTICE_KEY = 'message.home-notice-dismissed'
  * 閉じたら、その端末では二度と出さない。
  */
 export function homeScreenNotice(): HTMLElement | null {
+  if (isDesktop()) return null // Safari の共有メニューの案内なので、パソコンでは出さない
   const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
   if (standalone || !window.matchMedia('(display-mode: browser)').matches) return null
   try {

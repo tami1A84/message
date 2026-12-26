@@ -10,7 +10,7 @@ import { block, unblock } from './block'
 import { avatar, confirmSheet, copyText, nameOf } from './common'
 import { back, go, type Route } from './router'
 
-export function detailsScreen(_root: HTMLElement, route: Route) {
+export function detailsScreen(root: HTMLElement, route: Route) {
   if (route.name !== 'details') return
   let peer: string
   try {
@@ -33,7 +33,7 @@ export function detailsScreen(_root: HTMLElement, route: Route) {
     const blocked = state.blocked.has(peer)
     const conv = state.conversations.get(peer)
 
-    const copyButton = button({ class: 'round', 'aria-label': 'Nostr IDをコピー' }, icon('copy'))
+    const copyButton = button({ class: 'round', 'aria-label': 'Nostr IDをコピー', title: 'Nostr IDをコピー' }, icon('copy'))
     copyButton.addEventListener('click', () => void copyText(npub, copyButton))
     const actions = h(
       'div',
@@ -46,6 +46,7 @@ export function detailsScreen(_root: HTMLElement, route: Route) {
             {
               class: 'round',
               'aria-label': '連絡先に追加',
+              title: '連絡先に追加',
               href: `${onFamilyDomain() ? 'https://contact.atwig.xyz' : 'https://www.ncontacts.xyz'}/#/add/${npub}`,
               target: '_blank',
               rel: 'noopener noreferrer',
@@ -94,7 +95,7 @@ export function detailsScreen(_root: HTMLElement, route: Route) {
 
   const off = onChange(() => draw())
   replaceChildren(
-    document.getElementById('app')!,
+    root,
     h(
       'header',
       { class: 'top' },

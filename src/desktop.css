@@ -1,0 +1,244 @@
+/* パソコンの画面（foundation.desktop）。ぜんぶをこの media の中に書き、マウスやトラックパッドで使う画面にだけ効かせる。
+   iPhone と iPad には当たらない。色・角丸・余白・時間は、app.css と同じく tokens.css の名前だけで書く。
+   html の data-desk が付いているあいだは2列（左に会話の一覧、右に会話）。付いていなければ1枚 */
+
+@media (hover: hover) and (pointer: fine) {
+  :root {
+    --hover: color-mix(in srgb, var(--surface-pressed) 60%, transparent);
+  }
+
+  html {
+    /* シートを開いて文書を止めたとき、スクロールバーの分だけ横にずれないように */
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--label-tertiary) transparent;
+  }
+
+  /* ── 重ねたとき・選んでいるとき：灰色の面だけで示す ── */
+
+  .row-inner:hover,
+  .menu-item:hover,
+  .menu-me:hover,
+  .suggestion:hover,
+  .emoji-grid button:hover,
+  button.item:hover,
+  .text-button:not(:disabled):hover {
+    background: var(--hover);
+  }
+
+  .row-inner[aria-current],
+  .nav:not(:disabled):hover,
+  .circle:hover,
+  .capsule:hover,
+  .round:hover,
+  .react-row button:hover {
+    background: var(--surface-pressed);
+  }
+
+  .text-button:hover {
+    border-radius: var(--radius-control);
+  }
+
+  .primary:not(:disabled):hover {
+    background: var(--tint-pressed);
+  }
+
+  .secondary:hover {
+    background: var(--surface-pressed);
+  }
+
+  .send:hover {
+    opacity: 0.85;
+  }
+
+  .suggestion {
+    padding-inline: var(--gap-sm);
+    border-radius: var(--radius-surface);
+  }
+
+  .row-inner:focus-visible,
+  .item:focus-visible,
+  .suggestion:focus-visible {
+    outline-offset: -2px;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  /* ── シート：下からではなく、画面の中央に出す ── */
+
+  dialog.sheet {
+    inset: 0;
+    width: min(var(--dialog), calc(100% - 2 * var(--gap-lg)));
+    height: fit-content;
+    max-height: calc(100dvh - 2 * var(--gap-lg));
+    margin: auto;
+    border-radius: var(--radius-surface);
+  }
+
+  dialog.sheet.tall {
+    height: min(calc(var(--dialog) * 1.3), calc(100dvh - 2 * var(--gap-lg)));
+    padding-bottom: var(--gap-lg);
+  }
+
+  dialog.sheet[open] {
+    animation: fade var(--dur-normal) var(--ease);
+  }
+
+  /* ── 列 ── */
+
+  .pane--list {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--pane-list);
+    border-right: 0.5px solid var(--separator);
+    background: var(--bg-plain);
+    /* 中の固定の要素（見出し、検索）を、画面ではなくこの列に合わせる */
+    contain: layout;
+  }
+
+  .pane--list > main {
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .pane--main {
+    min-height: 100dvh;
+    margin-left: var(--pane-list);
+  }
+
+  .pane--main .top,
+  .pane--main .bottom {
+    left: var(--pane-list);
+  }
+
+  html[data-desk] .react-stack {
+    left: calc(var(--pane-list) + var(--inset-page));
+  }
+
+  /* 帯は浮かせないので、ガラスにしない */
+  html[data-desk] .top {
+    background: var(--bg-plain);
+  }
+
+  html[data-desk] body.grouped .pane--main .top {
+    background: var(--bg-grouped);
+  }
+
+  html[data-desk] .top .glass,
+  .pane--list .bottom .glass {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  html[data-desk] .top .glass:hover,
+  .pane--list .bottom .circle:hover {
+    background: var(--surface-pressed);
+  }
+
+  /* 一覧の検索と「新規メッセージ」は、見出しのすぐ下 */
+  .pane--list .bottom {
+    top: calc(var(--nav-button) + 2 * var(--gap-sm));
+    bottom: auto;
+    align-items: center;
+    gap: var(--gap-sm);
+    padding: 0 var(--gap-sm) var(--gap-sm) var(--gap-md);
+    background: var(--bg-plain);
+  }
+
+  .pane--list .bottom .search {
+    background: var(--hover);
+  }
+
+  .pane--list .bottom .search:focus-within {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  .pane--list .list {
+    padding: calc(var(--nav-button) + var(--dock-button) + 3 * var(--gap-sm)) var(--gap-sm) var(--gap-lg);
+  }
+
+  .pane--list .row-inner {
+    padding-inline: 0 var(--gap-md);
+    border-radius: var(--radius-surface);
+    /* キーで選んだ行が、留まっている見出しの下に隠れないように */
+    scroll-margin: calc(var(--nav-button) + var(--dock-button) + 4 * var(--gap-sm)) 0 var(--gap-lg);
+  }
+
+  .pane--list .row-body {
+    padding: var(--gap-sm) 0;
+    border-bottom: 0;
+  }
+
+  /* となりに会話が見えているので、行の「›」は要らない */
+  .pane--list .row-time svg.i {
+    display: none;
+  }
+
+  /* ── 右の会話 ── */
+
+  /* 一覧が左に見えているので、会話の戻るボタンは要らない（Esc はそのまま効く） */
+  html[data-desk] .top .back {
+    visibility: hidden;
+  }
+
+  html[data-desk] .peer {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  html[data-desk] .peer .capsule {
+    margin-top: 0;
+    padding-inline: var(--gap-sm);
+  }
+
+  html[data-desk] .top {
+    padding-block: var(--gap-sm);
+  }
+
+  html[data-desk] .thread {
+    padding-top: calc(var(--avatar-header) + var(--gap-xl));
+  }
+
+  html[data-desk] .pane--main .bottom {
+    max-width: 44em;
+    margin: 0 auto;
+    background: var(--bg-plain);
+    pointer-events: auto;
+  }
+
+  html[data-desk] .pane--main .bottom .glass {
+    background: var(--hover);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  /* 1行のときは丸く、書き足して高くなっても崩れない角にする */
+  html[data-desk] .composer {
+    border-radius: calc(var(--input-min) / 2);
+  }
+
+  html[data-desk] .composer:focus-within {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  .pane-empty {
+    display: grid;
+    place-content: center;
+    min-height: 100dvh;
+    margin: 0;
+    color: var(--label-secondary);
+    font: var(--text-headline);
+  }
+}

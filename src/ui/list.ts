@@ -16,7 +16,8 @@ import {
 import type { Conversation } from '../lib/db'
 import { EDGE_GUARD, avatar, confirmSheet, homeScreenNotice, nameOf, openMenu } from './common'
 import { shareBlocks } from './block'
-import { go } from './router'
+import { deskMode, tip } from '../lib/desk'
+import { go, openThread, parse, replace } from './router'
 import { openCompose } from './compose'
 
 const FILTER_TITLES: Record<Filter, string> = {
@@ -30,8 +31,29 @@ const DELETE_NOTE = 'この端末から削除します。相手の端末から�
 let filter: Filter = 'messages'
 let savedScroll = 0
 
-export function listScreen() {
-  document.body.className = ''
+/** 右に開いている会話か（パソコンで並べているときだけ）。 */
+function isOpen(npub: string): boolean {
+  if (deskMode() === 'one') return false
+  const r = parse()
+  return (r.name === 'thread' || r.name === 'details') && r.npub === npub
+}
+
+/** 右の会話が替わったら、その行に印を付け直す。 */
+export function markOpenRow(root: HTMLElement) {
+  for (const a of root.querySelectorAll<HTMLElement>('a.row-inner')) {
+    if (isOpen(a.getAttribute('href')!.slice('#/c/'.length))) a.setAttribute('aria-current', 'true')
+    else a.removeAttribute('aria-current')
+  }
+}
+
+/** 開いている会話を消したら、右を空に戻す。 */
+function closeDeleted(peers: string[]) {
+  if (peers.some((peer) => isOpen(npubEncode(peer)))) replace('#/')
+}
+
+export function listScreen(root: HTMLElement) {
+  const desk = deskMode() !== 'one'
+  if (!desk) document.body.className = ''
   let selecting = false
   const selected = new Set<string>()
   let hits: Set<string> | null = null
@@ -46,7 +68,7 @@ export function listScreen() {
     openMenu(editButton, [meEntry(), 'separator', { label: 'メッセージを選択', onSelect: () => setSelecting(true) }])
   })
 
-  const filterButton = button({ class: 'nav icon-only glass', 'aria-label': 'フィルター' }, icon('filter'))
+  const filterButton = button({ class: 'nav icon-only glass', 'aria-label': 'フィルター', title: 'フィルター' }, icon('filter'))
   filterButton.addEventListener('click', () =>
     openMenu(
       filterButton,
@@ -73,16 +95,18 @@ export function listScreen() {
     hits = query.trim() ? await search(query) : null
     if (query === searchInput.value) draw()
   })
-  const searchBox = h('label', { class: 'search glass' }, icon('search'), searchInput)
+  const searchBox = h('label', { class: 'search glass', title: tip('検索', '/') }, icon('search'), searchInput)
   const composeButton = button(
-    { class: 'circle glass', 'aria-label': '新規メッセージ', onclick: () => openCompose() },
+    { class: 'circle glass', 'aria-label': '新規メッセージ', title: tip('新規メッセージ', 'N'), onclick: () => openCompose() },
     icon('compose'),
   )
   const deleteButton = button({ class: 'nav glass', disabled: true }, '削除')
   deleteButton.addEventListener('click', async () => {
     if (!selected.size) return
     if (await confirmSheet(DELETE_NOTE, `${selected.size}件の会話を削除`)) {
-      await deleteConversations([...selected])
+      const peers = [...selected]
+      await deleteConversations(peers)
+      closeDeleted(peers)
       setSelecting(false)
     }
   })
@@ -161,6 +185,7 @@ export function listScreen() {
         href: selecting ? null : `#/c/${npub}`,
         type: selecting ? 'button' : null,
         role: selecting ? 'checkbox' : null,
+        'aria-current': !selecting && isOpen(npub) ? 'true' : null,
         'aria-checked': selecting ? String(selected.has(c.peer)) : null,
       },
       lead,
@@ -188,7 +213,7 @@ export function listScreen() {
       if (li.dataset.dragged) return
       if (li.classList.contains('swiped')) return closeSwipe(li)
       savedScroll = window.scrollY
-      go(`#/c/${npub}`, () => {
+      openThread(npub, () => {
         av.style.viewTransitionName = 'peer-avatar'
       })
     })
@@ -201,13 +226,13 @@ export function listScreen() {
 
   const off = onChange(() => draw())
   replaceChildren(
-    document.getElementById('app')!,
+    root,
     h('header', { class: 'top' }, editButton, title, filterButton),
     h('main', {}, list, shareRow, homeScreenNotice()),
     bottom,
   )
   draw()
-  requestAnimationFrame(() => window.scrollTo(0, savedScroll))
+  if (!desk) requestAnimationFrame(() => window.scrollTo(0, savedScroll))
   return () => off()
 }
 

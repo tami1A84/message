@@ -25,13 +25,14 @@ import { block } from './block'
 import { bubbleContent, reactionsLabel, reactionsView } from './bubble'
 import { openReactions } from './reactions'
 import { openEmojiSheet } from './emoji'
+import { isDesktop, tip } from '../lib/desk'
 import { back, go, type Route } from './router'
 
 const GROUP_GAP = 5 * 60 // 同じ人が5分以内に続けて送った吹き出しは1つのまとまり
 const SEPARATOR_GAP = 60 * 60 // 1時間以上あいたら日時の区切り
 const PAGE = 120
 
-export function threadScreen(_root: HTMLElement, route: Route) {
+export function threadScreen(root: HTMLElement, route: Route) {
   if (route.name !== 'thread') return
   let peer: string
   try {
@@ -57,7 +58,7 @@ export function threadScreen(_root: HTMLElement, route: Route) {
   const header = h(
     'header',
     { class: 'top' },
-    button({ class: 'nav icon-only glass', 'aria-label': '戻る', onclick: () => back() }, icon('back')),
+    button({ class: 'nav icon-only glass back', 'aria-label': '戻る', onclick: () => back() }, icon('back')),
     h('div', { class: 'peer' }, headerAvatar, capsule),
     h('span'),
   )
@@ -79,12 +80,13 @@ export function threadScreen(_root: HTMLElement, route: Route) {
     'aria-label': 'メッセージ',
     autocapitalize: 'sentences',
   })
-  const sendButton = button({ class: 'send', 'aria-label': '送信' }, icon('up'))
+  const sendButton = button({ class: 'send', 'aria-label': '送信', title: tip('送信', 'Ctrl+Enter') }, icon('up'))
   const composer = h('div', { class: 'composer glass' }, textarea)
   const plusButton = button(
     {
       class: 'circle glass',
       'aria-label': 'カスタム絵文字',
+      title: 'カスタム絵文字',
       onclick: () =>
         openEmojiSheet((name) => {
           insertAtCursor(`:${name}:`)
@@ -118,6 +120,12 @@ export function threadScreen(_root: HTMLElement, route: Route) {
 
   textarea.addEventListener('input', onInput)
   sendButton.addEventListener('click', () => void send())
+  // パソコンでは Ctrl+Enter でも送る。Enter は改行のまま（foundation.desktop）
+  textarea.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.isComposing || !isDesktop()) return
+    e.preventDefault()
+    void send()
+  })
   // 送るのは送信ボタンだけ。ボタンを押してもキーボードを閉じない。
   sendButton.addEventListener('pointerdown', (e) => e.preventDefault())
 
@@ -278,9 +286,13 @@ export function threadScreen(_root: HTMLElement, route: Route) {
     })
     content.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('a') || opened) return
+      // マウスで文字を選んだだけのときは、開かない
+      if (isDesktop() && getSelection()?.isCollapsed === false) return
       openReactions(el, m)
     })
-    content.addEventListener('contextmenu', (e) => e.preventDefault())
+    content.addEventListener('contextmenu', (e) => {
+      if (!isDesktop()) e.preventDefault()
+    })
   }
 
   async function blockPeer() {
@@ -321,7 +333,7 @@ export function threadScreen(_root: HTMLElement, route: Route) {
     if (!p || p === peer) void draw()
   })
 
-  replaceChildren(document.getElementById('app')!, header, thread, jump, bottom)
+  replaceChildren(root, header, thread, jump, bottom)
   void getDraft(peer).then((d) => {
     if (d && !textarea.value) {
       textarea.value = d

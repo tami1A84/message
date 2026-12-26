@@ -2,6 +2,8 @@
 // #/ 一覧、#/c/<npub> 会話、#/c/<npub>/info 相手の情報、#/settings 鍵とリレー。
 // 進むときは右から、戻るときは逆向き。Safari のスワイプで戻ったとき（popstate）は View Transition を重ねない。
 
+import { deskMode } from '../lib/desk'
+
 export type Route =
   | { name: 'list' }
   | { name: 'thread'; npub: string }
@@ -29,7 +31,8 @@ type VT = { startViewTransition?: (cb: () => void) => { finished: Promise<void> 
 
 function withTransition(dir: 'forward' | 'back' | null, fn: () => void) {
   const doc = document as Document & VT
-  if (!dir || !doc.startViewTransition) {
+  // パソコンで並べているあいだは、右だけが替わるので、画面を押し出す動きは付けない（foundation.desktop）
+  if (!dir || !doc.startViewTransition || deskMode() !== 'one') {
     fn()
     return
   }
@@ -57,6 +60,17 @@ export function go(hash: string, before?: () => void) {
     history.pushState({ depth: depth() + 1 }, '', hash)
     render(parse())
   })
+}
+
+/**
+ * 会話を開く。パソコンで並べて見ているあいだに別の会話へ移るときは、置き換える
+ * （一つずつ履歴に残すと、戻るのに何度も押すことになるため）。
+ */
+export function openThread(npub: string, before?: () => void) {
+  const hash = `#/c/${npub}`
+  if (deskMode() === 'one') go(hash, before)
+  else if (parse().name === 'list') go(hash)
+  else if (location.hash !== hash) replace(hash)
 }
 
 /** 戻るボタン。履歴がなければ一覧へ置き換える。 */
