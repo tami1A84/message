@@ -93,6 +93,8 @@
     top: 0;
     bottom: 0;
     left: 0;
+    /* 境目の線まで幅に含める。外に出ると、右の見出しの下に隠れる */
+    box-sizing: border-box;
     width: var(--pane-list);
     border-right: 0.5px solid var(--separator);
     background: var(--bg-plain);
@@ -167,6 +169,8 @@
   }
 
   .pane--list .row-inner {
+    /* 余白まで幅に含める。外に出ると、右の角が切れる */
+    box-sizing: border-box;
     padding-inline: 0 var(--gap-md);
     border-radius: var(--radius-surface);
     /* キーで選んだ行が、留まっている見出しの下に隠れないように */
