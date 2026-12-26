@@ -228,6 +228,8 @@ svg.i {
   background: var(--bg-plain);
   color: inherit;
   text-decoration: none;
+  /* 余白まで幅に含める。外に出ると、右の余白が消える */
+  box-sizing: border-box;
   width: 100%;
   text-align: start;
   transition: transform var(--dur-normal) var(--ease), background-color var(--dur-fast) var(--ease);
