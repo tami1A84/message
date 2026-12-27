@@ -1,9 +1,10 @@
 // 鍵はパスキーが守る（flow.signin）。方式は「連絡先」「ポスト」と同じ Nosskey。
 // 秘密鍵をアプリのコードへ取り出さない。暗号化・復号・署名は NosskeyManager に任せる。
 
-import { NosskeyManager, type NostrKeyInfo } from 'nosskey-sdk'
+import type { NostrKeyInfo } from 'nosskey-sdk'
 import { verifyEvent, type Event } from 'nostr-tools/pure'
 import type { Signer } from './nip17'
+import { Keys, otherPubkey } from './signer'
 
 /**
  * パスキーの場所（rpId）。本番は www.nmessage.xyz（オーナーの決定、2026-12-21）。
@@ -39,16 +40,20 @@ export function passkeyHostAllowed(host = location.hostname): boolean {
 
 const RP_ID = rpIdFor(location.hostname) ?? location.hostname
 
-export const keys = new NosskeyManager({
-  cacheOptions: { enabled: true, timeoutMs: 60 * 1000 },
-  storageOptions: { enabled: true },
-  prfOptions: {
-    rpId: RP_ID,
-    userVerification: 'required',
-    residentKey: 'required',
-    requireResidentKey: true,
+/** 鍵を使う口。隠した入り口（signer.ts）から入っているときは、拡張機能か署名アプリに頼む。kinds は、このアプリが署名する種類。 */
+export const keys = new Keys(
+  {
+    cacheOptions: { enabled: true, timeoutMs: 60 * 1000 },
+    storageOptions: { enabled: true },
+    prfOptions: {
+      rpId: RP_ID,
+      userVerification: 'required',
+      residentKey: 'required',
+      requireResidentKey: true,
+    },
   },
-})
+  { name: 'メッセージ', kinds: [13, 10000, 10050] },
+)
 
 /**
  * 起動時の確認は getClientCapabilities()。isPrfSupported() は使わない。
@@ -72,7 +77,7 @@ export async function passkeysUsable(): Promise<boolean> {
 }
 
 export function currentPubkey(): string | null {
-  return keys.getCurrentKeyInfo()?.pubkey ?? null
+  return otherPubkey() ?? keys.getCurrentKeyInfo()?.pubkey ?? null
 }
 
 export const signer: Signer = {

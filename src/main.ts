@@ -15,6 +15,7 @@ import { detailsScreen } from './ui/details'
 import { listScreen, markOpenRow } from './ui/list'
 import { initRouter, parse, replace, type Route } from './ui/router'
 import { settingsScreen } from './ui/settings'
+import { followSigner } from './ui/other-signin'
 import { signinScreen } from './ui/signin'
 import { threadScreen } from './ui/thread'
 
@@ -129,6 +130,7 @@ async function signedIn(pubkey: string) {
 
 async function boot() {
   followKeyboard()
+  followSigner()
   const me = currentPubkey()
   if (me) return signedIn(me)
   // 鍵がなければ、サインインのあとでリンクの会話を開く

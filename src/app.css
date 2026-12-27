@@ -1221,6 +1221,11 @@ dialog.sheet::backdrop {
   gap: var(--gap-xl);
   padding: calc(var(--safe-top) + var(--gap-xl)) calc(var(--inset-page) + var(--safe-right))
     calc(var(--gap-xl) + var(--safe-bottom)) calc(var(--inset-page) + var(--safe-left));
+  /* 続けて押しても、拡大や文字の選択が起きないように（隠した入り口、flow.signin） */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .signin-hero {

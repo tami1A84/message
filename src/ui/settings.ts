@@ -107,12 +107,15 @@ export function settingsScreen(root: HTMLElement) {
       h('section', { class: 'surface' }, relayRows, addRow),
       saveError ? h('p', { class: 'sheet-error', role: 'alert' }, saveError) : null,
       saveButton,
-      h(
-        'section',
-        { class: 'surface' },
-        button({ class: 'item action', onclick: saveBackup }, 'バックアップを保存'),
-        button({ class: 'item action', onclick: () => void exportKey() }, '秘密鍵を書き出す'),
-      ),
+      // 隠した入り口から入っているときは、この端末に鍵がない
+      backupCurrent()
+        ? h(
+            'section',
+            { class: 'surface' },
+            button({ class: 'item action', onclick: saveBackup }, 'バックアップを保存'),
+            button({ class: 'item action', onclick: () => void exportKey() }, '秘密鍵を書き出す'),
+          )
+        : null,
       h('section', { class: 'surface' }, button({ class: 'item destructive', onclick: () => void logout() }, 'サインアウト')),
     )
   }

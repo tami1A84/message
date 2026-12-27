@@ -21,6 +21,7 @@ npm run build    # dist/ に書き出し
 
 - `src/lib/nip17.ts` — kind:14 → seal（kind:13）→ gift wrap（kind:1059）。開くときは署名と差出人の一致を確かめる。
 - `src/lib/keys.ts` — Nosskey（パスキー）。自分の鍵の暗号化・復号・署名はすべて `NosskeyManager` を通す。
+- `src/lib/signer.ts` — 隠した入り口（Nostr Login と NIP-07 の拡張機能）。署名・暗号化・復号を、そちらに頼む。
 - `src/lib/store.ts` — 状態、受信の購読、送信・再送、リアクション、受信用のリレー（kind:10050）。
 - `src/lib/db.ts` — 鍵ごとの IndexedDB。ログアウトで消す。
 - `src/ui/` — 一覧、会話、相手の情報、鍵とリレー、新規メッセージ、初回の画面。
