@@ -80,25 +80,49 @@ export function currentPubkey(): string | null {
   return otherPubkey() ?? keys.getCurrentKeyInfo()?.pubkey ?? null
 }
 
+let busy: Promise<unknown> | null = null
+
+/**
+ * 鍵を使う処理を1つずつ行う。WebAuthn は一度に一つしか開けず、パスキーの確認が出ているあいだに次を頼むと
+ * 「A request is already pending」で失敗するため（ブロックの一覧や新着を開く確認と、送信が重なったとき）。
+ * 前の確認が済んでいれば、鍵は SDK のキャッシュにあるので、もう一度は求めない。
+ * 進んでいるものがなければ、呼ばれたその場で始める（Safari は、押した処理の中でしか Face ID を出さないため）。
+ * 隠した入り口（signer.ts）から入っているときは、そちらが順番を決める。
+ */
+async function oneAtATime<T>(task: () => Promise<T>): Promise<T> {
+  if (otherPubkey()) return task()
+  while (busy) await busy
+  const running = task()
+  const done = running.then(
+    () => {},
+    () => {},
+  )
+  busy = done
+  void done.then(() => {
+    if (busy === done) busy = null
+  })
+  return running
+}
+
 export const signer: Signer = {
   getPublicKey: () => keys.getPublicKey(),
-  nip44Encrypt: (peer, text) => keys.nip44Encrypt(peer, text),
-  nip44Decrypt: (peer, text) => keys.nip44Decrypt(peer, text),
-  signEvent: async (e) => keys.signEvent(e),
+  nip44Encrypt: (peer, text) => oneAtATime(() => keys.nip44Encrypt(peer, text)),
+  nip44Decrypt: (peer, text) => oneAtATime(() => keys.nip44Decrypt(peer, text)),
+  signEvent: (e) => oneAtATime(async () => keys.signEvent(e)),
 }
 
 /** 自分宛てに暗号化したもの（ブロックの一覧）を開く。ほかのアプリの古い書き方（NIP-04）も読む。 */
 export async function openOwn(payload: string): Promise<string> {
   const me = currentPubkey()
   if (!me) throw new Error('no key')
-  return payload.includes('?iv=') ? keys.nip04Decrypt(me, payload) : keys.nip44Decrypt(me, payload)
+  return oneAtATime(() => (payload.includes('?iv=') ? keys.nip04Decrypt(me, payload) : keys.nip44Decrypt(me, payload)))
 }
 
 /** 自分だけが開ける形に暗号化する。 */
 export async function sealOwn(text: string): Promise<string> {
   const me = currentPubkey()
   if (!me) throw new Error('no key')
-  return keys.nip44Encrypt(me, text)
+  return oneAtATime(() => keys.nip44Encrypt(me, text))
 }
 
 /** 「パスキーで始める」：新しいパスキーと、その PRF から直接作る Nostr の鍵。 */
