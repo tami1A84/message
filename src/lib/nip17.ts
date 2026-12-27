@@ -109,7 +109,7 @@ export async function unwrap(
   try {
     seal = JSON.parse(await signer.nip44Decrypt(wrap.pubkey, wrap.content))
   } catch (e) {
-    if (isUserCancel(e)) throw e
+    if (isUserCancel(e) || cannotOpen(e)) throw e
     return null
   }
   if (!seal || seal.kind !== KIND_SEAL || typeof seal.content !== 'string') return null
@@ -121,7 +121,7 @@ export async function unwrap(
   try {
     rumor = JSON.parse(await signer.nip44Decrypt(seal.pubkey, seal.content))
   } catch (e) {
-    if (isUserCancel(e)) throw e
+    if (isUserCancel(e) || cannotOpen(e)) throw e
     return null
   }
   if (!isRumor(rumor)) return null
@@ -151,6 +151,9 @@ function isRumor(r: unknown): r is Rumor {
 export function isUserCancel(e: unknown): boolean {
   return e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'AbortError')
 }
+
+/** 拡張機能・署名アプリが開けなかった（signer.ts の CannotOpen）。中身が壊れているとは限らないので、「開いた」ことにしない。 */
+export const cannotOpen = (e: unknown): boolean => (e as { name?: string } | null)?.name === 'CannotOpen'
 
 /** 会話の相手：自分が送った写しなら p タグの相手、そうでなければ差出人。 */
 export function peerOf(rumor: Rumor, me: string): string | null {

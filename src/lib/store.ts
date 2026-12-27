@@ -10,6 +10,7 @@ import {
   KIND_FILE,
   KIND_REACTION,
   KIND_WRAP,
+  cannotOpen,
   isUserCancel,
   makeRumor,
   peerOf,
@@ -18,6 +19,7 @@ import {
   type Rumor,
 } from './nip17'
 import { openOwn, sealOwn, signer } from './keys'
+import { otherPubkey, type CannotOpen } from './signer'
 import { cacheContactPictures, cacheMyAvatar } from './avatar-cache'
 import { selfCopiesToResend } from './self-copy'
 import {
@@ -207,6 +209,12 @@ async function processQueue() {
       } catch (e) {
         if (isUserCancel(e)) {
           return waitForGesture()
+        }
+        if (cannotOpen(e)) {
+          // 開いた印を付けずに残す。もう頼めないなら、次に開いたときに、リレーから取り直して開く
+          if ((e as CannotOpen).rest) return void (queue.length = 0)
+          queue.shift()
+          continue
         }
         result = null
       }
@@ -715,7 +723,7 @@ async function dropShared() {
 async function writeBlocks(change: { add?: string[]; remove?: string[] }): Promise<void> {
   const { me } = state
   // 押した処理の中で Face ID を開いておく（リレーを待ったあとでは、Safari が出さないことがある）
-  const key = sealOwn('unlock')
+  const key = otherPubkey() ? Promise.resolve('') : sealOwn('unlock')
   key.catch(() => {})
   const relays = await ownRelays()
   if (!relays) throw new Error('no relays')
