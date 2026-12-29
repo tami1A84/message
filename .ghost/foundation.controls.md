@@ -22,8 +22,8 @@ materials:
 - 入力欄は `<textarea>`、1行から始まり、5行まで伸びる（それ以上は中でスクロール）。
   `enterkeyhint="send"` は付けない（改行キーは改行。送るのは送信ボタン）。
   `autocapitalize="sentences"`、`autocorrect` と `spellcheck` は既定のまま。
-- 入力欄が空のときは、送信ボタンの位置に何も出さない（マイクの飾りも置かない。音声入力はiOSのキーボードに任せる）。
-- 検索欄は `<input type="search" enterkeyhint="search">`、`autocapitalize="off"`、`autocorrect="off"`。
+- 入力欄が空のときは、送信ボタンの位置に何も出さない（マイクも置かない。メッセージの音声入力はiOSのキーボードに任せる）。
+- 検索欄は `<input type="search" enterkeyhint="search">`、`autocapitalize="off"`、`autocorrect="off"`。右端にマイク（iPhone だけ。`platform.safari` の「検索のマイク」）。
 - メニューは `popover`。上部の「…」以外に、項目を3つ以上並べるときはメニューにまとめる。
 - 吹き出しの長押し（またはリンク以外の場所のタップ）で、上にリアクションの列、下にメニュー（コピー、この端末から削除）を出す（`pattern.reactions`）。
 - 一覧の行の左スワイプで「削除」（この端末から）。画面の左端20px以内で始まった横の動きはスワイプにしない（Safariの戻るに譲る）。
@@ -34,5 +34,5 @@ materials:
 
 - SF Symbolsの画像やAppleのグリフを使わない。代わりに、オープンなアイコンセット（例：Lucideを1.75pxで）を1つ決める。
 - 長押しやスワイプでしかできない操作を作らない。
-- 押しても何も起きないボタンを置かない（ビデオ、電話、マイク）。
+- 押しても何も起きないボタンを置かない（ビデオ、電話、使えないマイク）。
 - 絵文字をUIのアイコンにしない。

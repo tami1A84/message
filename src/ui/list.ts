@@ -17,6 +17,7 @@ import type { Conversation } from '../lib/db'
 import { EDGE_GUARD, avatar, confirmSheet, homeScreenNotice, nameOf, openMenu } from './common'
 import { shareBlocks } from './block'
 import { deskMode, tip } from '../lib/desk'
+import { canDictate, dictate } from '../lib/dictate'
 import { go, openThread, parse, replace } from './router'
 import { openCompose } from './compose'
 
@@ -95,7 +96,9 @@ export function listScreen(root: HTMLElement) {
     hits = query.trim() ? await search(query) : null
     if (query === searchInput.value) draw()
   })
-  const searchBox = h('label', { class: 'search glass', title: tip('検索', '/') }, icon('search'), searchInput)
+  const mic = canDictate() ? button({ class: 'mic' }, icon('mic')) : null
+  if (mic) dictate(searchInput, mic, 'list')
+  const searchBox = h('label', { class: 'search glass', title: tip('検索', '/') }, icon('search'), searchInput, mic)
   const composeButton = button(
     { class: 'circle glass', 'aria-label': '新規メッセージ', title: tip('新規メッセージ', 'N'), onclick: () => openCompose() },
     icon('compose'),
