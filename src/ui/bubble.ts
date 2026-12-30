@@ -4,12 +4,12 @@ import { h } from '../lib/dom'
 import { isShortEmojiOnly, splitBody } from '../lib/format'
 import type { Message } from '../lib/db'
 import { KIND_FILE } from '../lib/nip17'
-import { isUnknownSender, state } from '../lib/store'
+import { mayReach, state } from '../lib/store'
 import { nameOf } from './common'
 
 /** 受け取った kind:14 の emoji タグにある名前だけを画像にする。知らない差出人は文字のまま。 */
 function emojiMapFor(msg: Message): Map<string, string> | null {
-  if (msg.from !== state.me && isUnknownSender(msg.peer)) return null
+  if (msg.from !== state.me && !mayReach(msg.peer)) return null
   const map = new Map<string, string>()
   for (const t of msg.tags) {
     if (t[0] === 'emoji' && t[1] && t[2]?.startsWith('https:')) map.set(t[1], t[2])
@@ -48,7 +48,7 @@ export function reactionsView(msg: Message): HTMLElement | null {
   const entries = Object.entries(msg.reactions ?? {})
   if (!entries.length) return null
   const wrap = h('div', { class: 'reactions' })
-  const unknown = isUnknownSender(msg.peer)
+  const unknown = !mayReach(msg.peer)
   for (const [who, r] of entries) {
     const mine = who === state.me
     const face =

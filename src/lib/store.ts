@@ -283,7 +283,7 @@ async function ingest(rumor: Rumor): Promise<string | null> {
     const emojiTag = rumor.tags.find((t) => t[0] === 'emoji' && `:${t[1]}:` === content)
     msg.reactions = {
       ...msg.reactions,
-      [rumor.pubkey]: { id: rumor.id, content, emojiUrl: emojiTag?.[2] ?? undefined, at: rumor.created_at },
+      [rumor.pubkey]: { id: rumor.id, content, emojiUrl: emojiTag?.[2]?.startsWith('https:') ? emojiTag[2] : undefined, at: rumor.created_at },
     }
     await db.put('messages', msg)
     return peer
@@ -386,6 +386,14 @@ export function mayLoadPicture(pubkey: string): boolean {
   return pubkey === state.me || (state.contacts?.has(pubkey) ?? false)
 }
 
+/**
+ * 差出人が決めた場所（確認済みアドレスのサーバー、カスタム絵文字の画像）へ、つなぎに行ってよいか。
+ * 自分、連絡先の人、返事をした人だけ。知らない人や、連絡先をまだ読めていないときは、つながない（読むだけで、こちらの IP アドレスが伝わるため）。
+ */
+export function mayReach(pubkey: string): boolean {
+  return mayLoadPicture(pubkey) || !!state.conversations.get(pubkey)?.replied
+}
+
 export async function loadProfiles(pubkeys: string[], force = false) {
   const need = [...new Set(pubkeys)].filter((pk) => {
     const p = state.profiles.get(pk)
@@ -409,7 +417,7 @@ export async function loadProfiles(pubkeys: string[], force = false) {
       fetchedAt: Date.now(),
     }
     if (p.nip05 && (!prev || prev.nip05 !== p.nip05 || !prev.nip05Verified)) {
-      p.nip05Verified = await verifyNip05(pk, p.nip05)
+      p.nip05Verified = mayReach(pk) && (await verifyNip05(pk, p.nip05))
     } else if (prev?.nip05 === p.nip05) {
       p.nip05Verified = prev?.nip05Verified
     }

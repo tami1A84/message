@@ -8,6 +8,7 @@ import { button, h, replaceChildren } from './lib/dom'
 import { followKeyboard } from './lib/keyboard'
 import { answerHere, type Opened } from './lib/here'
 import { currentPubkey } from './lib/keys'
+import { watchOtherTabs } from './lib/other-tab'
 import { defaultInbox, inboxPromptShown, markInboxPromptShown, onChange, saveInbox, start, state } from './lib/store'
 import { startShortcuts } from './lib/shortcuts'
 import { openSheet } from './ui/common'
@@ -131,6 +132,7 @@ async function signedIn(pubkey: string) {
 async function boot() {
   followKeyboard()
   followSigner()
+  watchOtherTabs(currentPubkey)
   const me = currentPubkey()
   if (me) return signedIn(me)
   // 鍵がなければ、サインインのあとでリンクの会話を開く
